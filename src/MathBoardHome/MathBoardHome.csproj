@@ -36,6 +36,8 @@
   <!-- Keep WebView2Loader.dll beside the exe so the .NET Framework loader always finds it. -->
   <Target Name="CopyWebView2LoaderToRoot" AfterTargets="Build">
     <Copy SourceFiles="$(OutDir)runtimes\win-x64\native\WebView2Loader.dll" DestinationFolder="$(OutDir)" Condition="Exists('$(OutDir)runtimes\win-x64\native\WebView2Loader.dll')" />
+    <!-- Updates never replace the school's config.json; this copy lets new buttons reach it. -->
+    <Copy SourceFiles="config.json" DestinationFiles="$(OutDir)defaults.json" />
   </Target>
 
 </Project>

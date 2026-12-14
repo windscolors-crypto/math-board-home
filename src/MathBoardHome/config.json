@@ -2,6 +2,7 @@
   "_note": "ملف إعدادات واجهة اللوح. عدّليه بالمفكرة ثم اختاري «إعادة تحميل الإعدادات» من قائمة المشرفة. لا تحذفي الفواصل ولا علامات التنصيص.",
 
   "title": "غرفة الرياضيات",
+  "_hide_note": "لإخفاء زر لا تحذفيه، بل أضيفي إليه \"hidden\": true، وإلا قد يرجع مع التحديثات.",
   "adminPin": "2468",
   "coverTaskbar": true,
   "hideTaskbar": true,
@@ -96,6 +97,30 @@
       "color": "#B0478F",
       "type": "url",
       "url": "https://wordwall.net/ar"
+    },
+    {
+      "id": "whatsapp",
+      "name": "واتساب ويب",
+      "icon": "chat",
+      "color": "#25D366",
+      "type": "run",
+      "since": 10,
+      "_note": "يفتح في نافذة خاصة: عند إغلاقها يُنسى حساب المعلمة ولا يبقى مفتوحاً للمعلمة التالية.",
+      "targets": [
+        { "path": "chrome.exe", "args": "--incognito https://web.whatsapp.com" },
+        { "path": "msedge.exe", "args": "--inprivate https://web.whatsapp.com" },
+        "https://web.whatsapp.com"
+      ]
+    },
+    {
+      "id": "mushaf",
+      "name": "مصحف التجويد",
+      "icon": "book",
+      "color": "#1E6B52",
+      "type": "url",
+      "since": 10,
+      "_note": "مصحف جامعة الملك سعود: من الإعدادات اختاري «مصحف التجويد» والقارئ «المصحف المعلم».",
+      "url": "https://quran.ksu.edu.sa/index.php?l=ar"
     },
     {
       "id": "kalboard",

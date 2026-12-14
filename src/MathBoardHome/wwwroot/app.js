@@ -16,6 +16,8 @@
     search: P('<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>'),
     x: P('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     back: P('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'),
+    chat: P('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1.2 2 .8v1.6c-4 .4-8-3.6-7.6-7.6H9.7l.8 2z"/>'),
+    book: P('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>'),
     hand: P('<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'),
   };
   const paintIcons = (root = document) =>
@@ -101,7 +103,7 @@
   function renderGrid() {
     const grid = $("grid");
     grid.textContent = "";
-    (config.apps || []).forEach((app) => grid.appendChild(tile(app)));
+    (config.apps || []).filter((app) => !app.hidden).forEach((app) => grid.appendChild(tile(app)));
     paintIcons(grid);
     $("roomTitle").textContent = config.title || "";
     if (config.wallpaper) document.body.style.setProperty("--wall", `url("${String(config.wallpaper).replace(/"/g, "")}")`);

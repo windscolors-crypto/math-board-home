@@ -34,7 +34,62 @@ namespace MathBoardHome
                 cfg.LoadError = ex.Message;
                 Log.Write("Could not read config.json", ex);
             }
+            if (cfg.LoadError == null) cfg.MergeNewApps();
             return cfg;
+        }
+
+        /// <summary>
+        /// config.json on the board is the school's own copy and updates never replace it, so a
+        /// button added in a newer release would never appear. defaults.json ships with every
+        /// release; any button there marked "since" a release newer than the school's
+        /// "configVersion" and missing from config.json is added in memory, in its place.
+        /// A button the supervisor wants gone is hidden with "hidden": true rather than deleted.
+        /// </summary>
+        private void MergeNewApps()
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "defaults.json");
+                if (!File.Exists(path)) return;
+                if (!(Json.DeserializeObject(File.ReadAllText(path, Encoding.UTF8)) is Dictionary<string, object> defaults)) return;
+                // the JSON reader returns lists as object[]: work on copies and store the result back
+                if (!(defaults.TryGetValue("apps", out object da) && da is IEnumerable defList)) return;
+                if (!(Root.TryGetValue("apps", out object ua) && ua is IEnumerable userList)) return;
+                var defApps = new List<object>();
+                foreach (object o in defList) defApps.Add(o);
+                var userApps = new List<object>();
+                foreach (object o in userList) userApps.Add(o);
+                int before = userApps.Count;
+
+                int userVersion = Root.TryGetValue("configVersion", out object cv) && cv is int v ? v : 0;
+                var userIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (object o in userApps) if (o is Dictionary<string, object> d) userIds.Add(Str(d, "id"));
+
+                for (int i = 0; i < defApps.Count; i++)
+                {
+                    if (!(defApps[i] is Dictionary<string, object> app)) continue;
+                    string id = Str(app, "id");
+                    int since = app.TryGetValue("since", out object sv) && sv is int n ? n : 0;
+                    if (since <= userVersion || userIds.Contains(id)) continue;
+
+                    // place it before the next default button the school still has
+                    int at = userApps.Count;
+                    for (int j = i + 1; j < defApps.Count && at == userApps.Count; j++)
+                    {
+                        string nextId = defApps[j] is Dictionary<string, object> nd ? Str(nd, "id") : "";
+                        for (int k = 0; k < userApps.Count; k++)
+                            if (userApps[k] is Dictionary<string, object> ud && string.Equals(Str(ud, "id"), nextId, StringComparison.OrdinalIgnoreCase)) { at = k; break; }
+                    }
+                    userApps.Insert(at, app);
+                    userIds.Add(id);
+                    Log.Write("Added new button from update: " + id);
+                }
+                if (userApps.Count != before) Root["apps"] = userApps.ToArray();
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Could not merge new buttons", ex);
+            }
         }
 
         public string GetString(string key, string fallback = "") =>
