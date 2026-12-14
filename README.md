@@ -87,6 +87,7 @@
 - `hideTaskbar`: إخفاء شريط مهام ويندوز تلقائياً (المبدئي `true`).
 - `homeButton` و`homeButtonPosition` و`homeButtonSize`: زر الرئيسية العائم ومكانه (`bottom-left` أو `bottom-right` أو `bottom-center` أو `middle-left` أو `middle-right`) وحجمه.
 - `usbAutoOpen`: فتح الفلاشة تلقائياً عند إدخالها.
+- `autoKeyboard`: إظهار لوحة المفاتيح تلقائياً عند الضغط على خانة كتابة في الواجهة أو السبورة (المبدئي `true`).
 - `digits`: `"arab"` للأرقام العربية (١٢٣) أو `"latn"` للأرقام (123).
 - `wallpaper`: اسم صورة خلفية تضعينها في مجلد `wwwroot` (اتركيها فارغة للخلفية الأصلية).
 - `apps`: الأزرار بالترتيب. كل زر له `name` (الاسم) و`icon` و`color`، و`targets` وهي قائمة بالبرامج أو الروابط التي يُجرَّب فتحها بالترتيب حتى ينجح أحدها.

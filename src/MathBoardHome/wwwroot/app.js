@@ -168,7 +168,12 @@
     send({ cmd: "search", q });
   });
   $("searchClear").addEventListener("click", () => { input.value = ""; applyFilter(); input.focus(); });
-  $("searchKbd").addEventListener("click", () => { input.focus(); send({ cmd: "keyboard" }); });
+  // Tapping the search box opens the keyboard by itself; the keyboard button opens or closes it.
+  input.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
+  $("searchKbd").addEventListener("click", () => {
+    if (document.activeElement !== input) input.focus(); // the focus handler opens the keyboard
+    else send({ cmd: "keyboard" });
+  });
 
   // ---------------------------------------------------------------- USB
   function renderUsb(added) {

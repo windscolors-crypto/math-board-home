@@ -254,6 +254,16 @@ namespace MathBoardHome
                     case "launch": Launch(AppConfig.Str(msg, "id")); break;
                     case "search": Search(AppConfig.Str(msg, "q")); break;
                     case "keyboard": TouchKeyboard.Toggle(); break;
+                    case "keyboardShow":
+                        if (_config.GetBool("autoKeyboard", true))
+                        {
+                            // Give Windows a moment first: on a real touch screen it may open the
+                            // keyboard itself, and opening it twice would close it again.
+                            var wait = new Timer { Interval = 400 };
+                            wait.Tick += (s2, e2) => { wait.Stop(); wait.Dispose(); TouchKeyboard.Show(); };
+                            wait.Start();
+                        }
+                        break;
                     case "unlock": Unlock(AppConfig.Str(msg, "pin")); break;
                     case "lock": _adminUnlocked = false; _adminTimeout.Stop(); break;
                     case "admin": Admin(AppConfig.Str(msg, "action")); break;

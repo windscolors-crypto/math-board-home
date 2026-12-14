@@ -30,6 +30,59 @@ namespace MathBoardHome
             Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),
             @"microsoft shared\ink\TabTip.exe");
 
+        /// <summary>
+        /// Opens the keyboard only if it is not already on screen (a plain toggle would hide it).
+        /// Used when a text box is tapped, which matters on boards Windows sees as a mouse:
+        /// there Windows never opens the touch keyboard by itself.
+        /// </summary>
+        public static bool Show()
+        {
+            if (IsVisible()) return true;
+            return Toggle();
+        }
+
+        public static bool IsVisible()
+        {
+            try
+            {
+                // Windows 10 keyboard host
+                IntPtr tip = FindWindow("IPTip_Main_Window", null);
+                if (tip != IntPtr.Zero)
+                {
+                    long style = GetWindowLong(tip, GWL_STYLE).ToInt64();
+                    if ((style & WS_VISIBLE) != 0 && (style & WS_DISABLED) == 0) return true;
+                }
+                // Windows 11 keyboard host (TextInputHost): present but cloaked while hidden
+                IntPtr core = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Windows.UI.Core.CoreWindow", "Microsoft Text Input Application");
+                if (core != IntPtr.Zero && DwmGetWindowAttribute(core, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked == 0)
+                    return true;
+                // classic on-screen keyboard already open
+                if (Process.GetProcessesByName("osk").Length > 0) return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("Keyboard visibility check failed: " + ex.Message);
+            }
+            return false;
+        }
+
+        private const int GWL_STYLE = -16;
+        private const long WS_VISIBLE = 0x10000000L;
+        private const long WS_DISABLED = 0x08000000L;
+        private const int DWMWA_CLOAKED = 14;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string cls, string title);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLong(IntPtr hwnd, int index);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+
         public static bool Toggle()
         {
             for (int attempt = 0; attempt < 2; attempt++)

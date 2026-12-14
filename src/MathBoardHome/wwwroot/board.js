@@ -675,10 +675,12 @@
       }
     });
   });
+  // Tapping a text box opens the keyboard by itself; the keyboard button opens or closes it.
+  document.querySelectorAll("input[type=text]").forEach((i) => i.addEventListener("focus", () => send({ cmd: "keyboardShow" })));
   document.querySelectorAll("[data-kbd]").forEach((b) => b.addEventListener("click", () => {
     const input = b.closest(".field-row").querySelector("input");
-    input.focus();
-    send({ cmd: "keyboard" });
+    if (document.activeElement !== input) input.focus();
+    else send({ cmd: "keyboard" });
   }));
 
   let confirmResolve = null;
