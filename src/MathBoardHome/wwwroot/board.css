@@ -418,3 +418,21 @@ mark.dc-double { color: #E03131; } mark.dc-silent { color: #7B3FD1; } mark.dc-so
 .dc-legend mark { font-weight: 700; font-size: calc(var(--u) * 2); }
 .dict-panel .danger { color: var(--danger); }
 .dc-card.phrase .dc-word { white-space: normal; }
+
+/* ------------------------------------------------------------ handwriting to text */
+.sel-actions .totext { background: var(--active); color: #fff; }
+.hw-panel { width: min(94vw, calc(var(--u) * 60)); }
+.hw-text { flex: 1; height: calc(var(--u) * 6.4); padding: 0 calc(var(--u) * 1.4); border: 2px solid var(--line); border-radius: calc(var(--u) * 1.2); font: inherit; font-size: calc(var(--u) * 2.8); color: var(--ink); }
+.hw-alts { display: grid; gap: calc(var(--u) * .6); }
+.hw-row { display: flex; flex-wrap: wrap; gap: calc(var(--u) * .5); }
+/* Words whose spelling matters (dictation, handwriting) use the Windows font: in the decorative
+   font the dots of a final ي can be lost at some sizes, which would teach the wrong spelling. */
+.dc-word, .dc-words, .hw-text, .hw-row .dc-chip { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-weight: 600; }
+.dc-group { display: flex; align-items: center; gap: calc(var(--u) * 1); }
+.dc-lang { width: calc(var(--u) * 24); }
+.dc-lang button { height: calc(var(--u) * 3.8); }
+.dc-presets { max-height: calc(var(--u) * 15); overflow: auto; }
+.dc-presets .dc-chip { height: calc(var(--u) * 4); font-size: calc(var(--u) * 1.6); }
+.fpanel { max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+.fpanel .fp-body { overflow: auto; }
+.dict-panel:not(.in-class) .dc-words { min-height: calc(var(--u) * 13); }

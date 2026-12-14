@@ -412,6 +412,7 @@ namespace MathBoardHome
                     case "restore": result = BoardStorage.Restore(); break;
                     case "images": result = BoardStorage.Images(); break;
                     case "image": result = BoardStorage.Image(AppConfig.Str(msg, "path")); break;
+                    case "recognize": Recognize(reqId, AppConfig.Str(msg, "strokes"), AppConfig.Str(msg, "lang")); return;
                     default: result = new { ok = false, error = "unknown" }; break;
                 }
             }
@@ -419,6 +420,18 @@ namespace MathBoardHome
             {
                 Log.Write("Board request failed", ex);
                 result = new { ok = false, error = "failed" };
+            }
+            Send(new { type = "reply", reqId, result });
+        }
+
+        private async void Recognize(string reqId, string strokes, string lang)
+        {
+            object result;
+            try { result = await Handwriting.Recognize(strokes, lang); }
+            catch (Exception ex)
+            {
+                Log.Write("Handwriting recognition failed", ex);
+                result = new { ok = false, error = "failed", detail = ex.Message };
             }
             Send(new { type = "reply", reqId, result });
         }

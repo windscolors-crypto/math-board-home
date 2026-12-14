@@ -68,6 +68,7 @@
     dictation: P('<path d="M4 20h16M4 14h7"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L11 15l-4 1 1-4Z"/>'),
     speaker: P('<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
     shuffle: P('<path d="M2 18h3.5a4 4 0 0 0 3.3-1.7l6.4-8.6A4 4 0 0 1 18.5 6H22M2 6h3.5a4 4 0 0 1 3.3 1.7l.9 1.2M22 18h-3.5a4 4 0 0 1-3.3-1.7l-.9-1.2"/><path d="m19 3 3 3-3 3M19 15l3 3-3 3"/>'),
+    totext: P('<path d="M3 17c2-3 3-6 5-6s1 5 3 5 3-4 5-4"/><path d="M15 4h6M18 4v7"/>'),
     eye: P('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'),
     x: P('<path d="M18 6 6 18M6 6l12 12"/>'),
   };
@@ -648,6 +649,10 @@
     else if (kind === "timer") openTimer();
     else if (kind === "poll") openPoll();
     else if (kind === "dictation") openDictation();
+    else if (kind === "totext") {
+      setTool("select");
+      toast("اكتبي بالقلم، ثم اختاري «تحديد» واسحبي إطاراً حول الكتابة، ثم المسي «إلى نص».", 5000);
+    }
     else addTool(kind);
   }));
 
@@ -1037,6 +1042,7 @@
     if (!objs.length) { el.hidden = true; return; }
     el.hidden = false;
     const b = unionBox(objs), pad = 8;
+    $("toText").hidden = !objs.some((o) => o.t === "stroke");
     const box = $("selBox");
     Object.assign(box.style, { left: b.x - pad + "px", top: b.y - pad + "px", width: b.w + pad * 2 + "px", height: b.h + pad * 2 + "px" });
     const bar = $("selActions");
@@ -1664,6 +1670,28 @@
   const saveDictLists = (lists) => {
     try { localStorage.setItem(DICT_KEY, JSON.stringify(lists)); return true; } catch { return false; }
   };
+  /** Ready lists by spelling topic (the teacher can load one, change it and save it as her own). */
+  const DICT_PRESETS = [
+    { name: "همزة الوصل والقطع", words: ["استمع", "انطلق", "اجتماع", "ابن", "امرأة", "اسم", "أكرم", "إكرام", "أخذ", "إنسان", "أمل", "إسراء"] },
+    { name: "الهمزة المتوسطة على الألف", words: ["سأل", "رأس", "يأكل", "مأمون", "فأر", "يأس", "تأخير", "مسألة", "كأس", "يتأمل"] },
+    { name: "الهمزة المتوسطة على الواو", words: ["مؤمن", "سؤال", "يؤدي", "رؤوس", "مسؤول", "تفاؤل", "بؤس", "مؤتمر", "يؤمن", "فؤاد"] },
+    { name: "الهمزة المتوسطة على النبرة", words: ["بئر", "سئل", "رئيس", "مئذنة", "أسئلة", "فئة", "ذئب", "مطمئن", "هيئة", "قائد"] },
+    { name: "الهمزة على السطر", words: ["تساءل", "قراءة", "مروءة", "عباءة", "تفاءل", "براءة", "قراءتك", "مملوءة"] },
+    { name: "الهمزة المتطرفة", words: ["شاطئ", "لؤلؤ", "تباطؤ", "جزء", "سماء", "بطء", "يقرأ", "يجرؤ", "دفء", "ملجأ"] },
+    { name: "التاء المربوطة والمفتوحة", words: ["مدرسة", "شجرة", "قضاة", "بنات", "بيت", "سكت", "مكتبة", "فتاة", "أصوات", "رحمة"] },
+    { name: "الألف اللينة في آخر الكلمة", words: ["مستشفى", "دعا", "سما", "رمى", "هدى", "عصا", "مصطفى", "على", "إلى", "متى"] },
+    { name: "اللام الشمسية والقمرية", words: ["الشمس", "القمر", "النهر", "الرجل", "الكتاب", "الطالب", "الزيت", "الأرض", "الدرس", "الباب"] },
+    { name: "التنوين", words: ["كتابًا", "شكرًا", "قلمًا", "سماءً", "مدرسةً", "جزءًا", "فتًى", "بيتٌ", "طالبٍ"] },
+    { name: "حروف تُلفظ ولا تُكتب", words: ["هذا", "هذه", "هؤلاء", "ذلك", "لكن", "الله", "الرحمن", "إله", "طه"] },
+    { name: "حروف تُكتب ولا تُلفظ", words: ["كتبوا", "ذهبوا", "لم يكتبوا", "عمرو", "مئة", "أولئك", "أولو"] },
+    { name: "Silent letters", words: ["knife", "knee", "know", "write", "wrong", "lamb", "climb", "island", "listen", "hour", "honest", "Wednesday"] },
+    { name: "Double letters", words: ["running", "swimming", "happy", "letter", "dinner", "coffee", "address", "success", "tomorrow", "different"] },
+    { name: "-tion / -sion", words: ["station", "nation", "information", "education", "question", "vision", "decision", "television", "pollution", "invitation"] },
+    { name: "Past tense -ed", words: ["played", "stopped", "studied", "carried", "planned", "tried", "visited", "enjoyed", "shopped", "cried"] },
+    { name: "Plurals", words: ["boxes", "buses", "babies", "cities", "leaves", "knives", "children", "women", "teeth", "mice"] },
+    { name: "ie / ei", words: ["friend", "believe", "piece", "field", "receive", "ceiling", "their", "weight", "neighbour", "science"] },
+    { name: "Tricky words", words: ["because", "beautiful", "people", "February", "necessary", "environment", "government", "language", "library", "favourite"] },
+  ];
   const isEnglish = (w) => /[A-Za-z]/.test(w) && !/[؀-ۿ]/.test(w);
   const parseWords = (text) => text.split(/[\n,،;؛]+/).map((w) => w.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 40);
   const DICT_WHY = {
@@ -1738,13 +1766,16 @@
     dictPanel = p;
     p.onClose = () => { dictPanel = null; try { speechSynthesis.cancel(); } catch { /* none */ } };
     let lists = loadDictLists();
-    let name = "", words = [], shown = new Set(), colour = true;
+    let name = "", words = [], shown = new Set(), colour = true, presetLang = "ar";
     const kbd = (el) => el.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
 
     function setup() {
       p.el.classList.remove("in-class");
       p.body.innerHTML = `
-        <div class="dc-saved"></div>
+        <div class="dc-group"><span class="dc-note">قوائم جاهزة:</span><div class="seg dc-lang"><button type="button" data-pl="ar">عربي</button><button type="button" data-pl="en">English</button></div></div>
+        <div class="dc-saved dc-presets"></div>
+        <span class="dc-note">قوائمي:</span>
+        <div class="dc-saved dc-mine"></div>
         <div class="field-row"><input type="text" class="dc-name" placeholder="اسم القائمة، مثل: الهمزة المتوسطة"><button type="button" class="icon-btn" data-kbd3 aria-label="لوحة المفاتيح"><span data-i="keyboard"></span></button></div>
         <textarea class="dc-words" rows="6" placeholder="اكتبي كل كلمة أو جملة في سطر:&#10;سأل&#10;مسؤول&#10;شاطئ&#10;beautiful"></textarea>
         <p class="dc-note">تصلح للعربية والإنجليزية. افصلي بين الكلمات بسطر جديد أو فاصلة.</p>
@@ -1759,20 +1790,36 @@
       });
       const del = p.body.querySelector(".dc-del");
       const savedRow = () => {
-        const box = p.body.querySelector(".dc-saved");
+        const box = p.body.querySelector(".dc-mine");
         box.textContent = "";
-        if (!lists.length) { box.innerHTML = '<span class="dc-note">لا توجد قوائم محفوظة بعد.</span>'; return; }
+        del.hidden = !lists.some((l) => l.name === name);
+        if (!lists.length) { box.innerHTML = '<span class="dc-note">لا توجد قوائم محفوظة بعد. اكتبي قائمتك أو عدّلي قائمة جاهزة، ثم «احفظي القائمة».</span>'; return; }
         lists.forEach((l) => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "dc-chip" + (l.name === name ? " on" : "");
           b.textContent = `${l.name} (${arabicDigits(l.words.length)})`;
-          b.addEventListener("click", () => { name = l.name; words = l.words.slice(); setup(); });
+          b.addEventListener("click", () => { name = l.name; words = l.words.slice(); setup(); p.place(); });
           box.appendChild(b);
         });
         del.hidden = !lists.some((l) => l.name === name);
       };
       savedRow();
+      const presetRow = () => {
+        p.body.querySelectorAll("[data-pl]").forEach((b) => b.classList.toggle("on", b.dataset.pl === presetLang));
+        const box = p.body.querySelector(".dc-presets");
+        box.textContent = "";
+        DICT_PRESETS.filter((l) => isEnglish(l.words[0]) === (presetLang === "en")).forEach((l) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dc-chip" + (l.name === name ? " on" : "");
+          b.textContent = l.name;
+          b.addEventListener("click", () => { name = l.name; words = l.words.slice(); setup(); p.place(); });
+          box.appendChild(b);
+        });
+      };
+      p.body.querySelectorAll("[data-pl]").forEach((b) => b.addEventListener("click", () => { presetLang = b.dataset.pl; presetRow(); }));
+      presetRow();
       p.body.querySelector(".dc-save").addEventListener("click", () => {
         name = nameEl.value.trim(); words = parseWords(wordsEl.value);
         if (!words.length) { toast("اكتبي كلمة واحدة على الأقل."); return; }
@@ -1859,7 +1906,7 @@
     }
 
     try { speechSynthesis.addEventListener("voiceschanged", () => { if (p.el.classList.contains("in-class") && p.el.isConnected) inClass(); }); } catch { /* none */ }
-    if (lists.length) { name = lists[0].name; words = lists[0].words.slice(); }
+    if (lists.length) { name = lists[0].name; words = lists[0].words.slice(); presetLang = isEnglish(words[0] || "") ? "en" : "ar"; }
     setup();
     p.place();
   }
@@ -1883,12 +1930,124 @@
       x.direction = "rtl"; x.textAlign = "right";
       x.fillStyle = "#2E7D57"; x.font = "500 24px Readex Pro, sans-serif";
       x.fillText(arabicDigits(i + 1) + ".", right - 8, y);
-      x.fillStyle = "#17324A"; x.font = "500 30px Readex Pro, sans-serif";
+      x.fillStyle = "#17324A"; x.font = '600 30px "Segoe UI", Tahoma, Arial, sans-serif';
       if (isEnglish(word)) { x.direction = "ltr"; x.textAlign = "right"; }
       x.fillText(word, right - 56, y, colW - 80);
     });
     return c.toDataURL("image/png");
   }
+
+  // ---------------------------------------------------------------- handwriting to text
+  const HW_KEY = "mbh.hwLang";
+  let hwLang = (() => { try { return localStorage.getItem(HW_KEY) === "en" ? "en" : "ar"; } catch { return "ar"; } })();
+  /** Draws text as a transparent picture about as tall as the handwriting it replaces. */
+  function textPicture(text, color, height, en) {
+    const size = clamp(Math.round(height * .62), 22, 180);
+    const font = `500 ${size}px ${'"Segoe UI", Tahoma, Arial'}, sans-serif`;
+    const m = document.createElement("canvas").getContext("2d");
+    m.font = font;
+    const w = Math.ceil(m.measureText(text).width) + size * .4, h = Math.ceil(size * 1.5);
+    const c = document.createElement("canvas");
+    c.width = w * 2; c.height = h * 2;
+    const x = c.getContext("2d");
+    x.scale(2, 2);
+    x.font = font;
+    x.direction = en ? "ltr" : "rtl";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.fillStyle = color;
+    x.fillText(text, w / 2, h / 2);
+    return { src: c.toDataURL("image/png"), w, h };
+  }
+  function openHandwriting() {
+    const strokes = selectedObjects().filter((o) => o.t === "stroke");
+    if (!strokes.length) { toast("حدّدي الكتابة أولاً."); return; }
+    const box = unionBox(strokes);
+    const p = floatingPanel("تحويل الخط إلى نص", "hw-panel");
+    p.body.innerHTML = `
+      <div class="seg hw-lang"><button type="button" data-l="ar">عربي</button><button type="button" data-l="en">English</button></div>
+      <div class="field-row"><input type="text" class="hw-text" placeholder="…"><button type="button" class="icon-btn" data-kbd4 aria-label="لوحة المفاتيح"><span data-i="keyboard"></span></button></div>
+      <div class="hw-alts"></div>
+      <p class="dc-note hw-msg"></p>
+      <div class="pl-actions"><button type="button" class="hw-keep">أضيفي النص وأبقي الكتابة</button><button type="button" class="hw-put primary">ضعي النص مكان الكتابة</button></div>`;
+    paintIcons(p.body);
+    const input = p.body.querySelector(".hw-text"), alts = p.body.querySelector(".hw-alts"), msg = p.body.querySelector(".hw-msg");
+    input.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
+    p.body.querySelector("[data-kbd4]").addEventListener("click", () => { if (document.activeElement !== input) input.focus(); else send({ cmd: "keyboard" }); });
+    let words = [];
+    const showAlts = () => {
+      alts.textContent = "";
+      words.forEach((cands, i) => {
+        if (cands.length < 2) return;
+        const row = document.createElement("div");
+        row.className = "hw-row";
+        cands.forEach((c, k) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dc-chip" + (k === 0 ? " on" : "");
+          b.textContent = c;
+          b.addEventListener("click", () => {
+            words[i] = [c].concat(cands.filter((x) => x !== c));
+            input.value = words.map((w) => w[0]).join(" ");
+            showAlts();
+          });
+          row.appendChild(b);
+        });
+        alts.appendChild(row);
+      });
+      if (alts.childElementCount) alts.insertAdjacentHTML("afterbegin", '<span class="dc-note">إن أخطأ في كلمة، المسي الصحيحة:</span>');
+    };
+    const run = async () => {
+      p.body.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === hwLang));
+      input.dir = hwLang === "en" ? "ltr" : "rtl";
+      msg.textContent = "جارٍ قراءة الخط…";
+      alts.textContent = "";
+      if (!host) { msg.textContent = "هذه الأداة تعمل على اللوح فقط (تستعمل التعرّف على الخط في ويندوز)."; return; }
+      const data = strokes.map((o) => o.p.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ")).join(";");
+      const r = await rpc("recognize", { strokes: data, lang: hwLang });
+      if (r.ok && r.words && r.words.length) {
+        words = r.words.map((c) => c.slice());
+        input.value = words.map((w) => w[0]).join(" ");
+        msg.textContent = "صحّحي النص إن لزم، ثم اختاري.";
+        showAlts();
+      } else if (r.error === "no-recognizer") {
+        msg.textContent = hwLang === "ar"
+          ? "التعرّف على الخط العربي غير مثبّت بعد على هذا الجهاز. التحديث التلقائي يثبّته وحده عند الاتصال بالإنترنت، ثم أعيدي تشغيل الجهاز."
+          : "التعرّف على الخط الإنجليزي غير موجود على هذا الجهاز.";
+      } else if (r.error === "timeout") {
+        msg.textContent = "أخذت القراءة وقتاً طويلاً. جرّبي مرة ثانية بكتابة أقل.";
+      } else {
+        msg.textContent = "لم أستطع قراءة الخط. اكتبي بوضوح أكبر وجرّبي مرة ثانية، أو اكتبي النص بلوحة المفاتيح.";
+      }
+    };
+    p.body.querySelectorAll("[data-l]").forEach((b) => b.addEventListener("click", () => {
+      hwLang = b.dataset.l;
+      try { localStorage.setItem(HW_KEY, hwLang); } catch { /* fine */ }
+      run();
+    }));
+    const place = (replace) => {
+      const text = input.value.trim();
+      if (!text) { toast("لا يوجد نص."); return; }
+      const pic = textPicture(text, strokes[0].c === "#FFFFFF" ? "#FFFFFF" : strokes[0].c, Math.min(box.h, 220), hwLang === "en");
+      const k = Math.min(1, (W * .9) / pic.w);
+      const w = pic.w * k, h = pic.h * k;
+      const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      const o = { t: "image", id: uid(), src: pic.src, x: clamp(cx - w / 2, 0, Math.max(0, W - w)), y: replace ? clamp(cy - h / 2, 0, Math.max(0, H - h)) : clamp(box.y + box.h + 10, 0, Math.max(0, H - h)), w, h };
+      const before = page().objects;
+      const ids = new Set(strokes.map((s) => s.id));
+      page().objects = (replace ? before.filter((x) => !ids.has(x.id)) : before).concat([o]);
+      commit(before);
+      renderInk();
+      setTool("select");
+      select([o.id]);
+      p.el.remove();
+    };
+    p.body.querySelector(".hw-put").addEventListener("click", () => place(true));
+    p.body.querySelector(".hw-keep").addEventListener("click", () => place(false));
+    run();
+    p.place();
+  }
+  $("toText").addEventListener("click", openHandwriting);
 
   // ================================================================ split screen (each part has its own pen)
   function startSplit(n) {
