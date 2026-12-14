@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الكرة الأرضية</title>
+  <link rel="stylesheet" href="models.css">
+  <link rel="stylesheet" href="globe.css">
+  <script type="importmap">{ "imports": { "three": "./lib/three/three.module.min.js" } }</script>
+</head>
+<body>
+  <aside class="side">
+    <button type="button" class="pill" data-home><span data-i="home"></span>الرئيسية</button>
+    <h1>الكرة الأرضية</h1>
+
+    <div class="seg" id="modes">
+      <button type="button" data-mode="explore" class="on">استكشاف</button>
+      <button type="button" data-mode="quiz">تدريب</button>
+      <button type="button" data-mode="trips">رحلات</button>
+    </div>
+
+    <div class="opts">
+      <label><input type="checkbox" id="optGrid" checked> شبكة الطول والعرض (كل ١٠°)</label>
+      <label><input type="checkbox" id="optMain" checked> الخطوط الرئيسة</label>
+      <label><input type="checkbox" id="optCities" checked> المدن</label>
+      <label><input type="checkbox" id="optNames"> أسماء الدول</label>
+      <div class="hemi">
+        <span>تظليل</span>
+        <div class="seg small" id="hemi">
+          <button type="button" data-h="none" class="on">بدون</button>
+          <button type="button" data-h="ns">شمال / جنوب</button>
+          <button type="button" data-h="ew">شرق / غرب</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="card" id="card">
+      <p class="muted" id="cardHint">المسي أي نقطة على الكرة لترَي إحداثياتها.</p>
+      <div id="cardBody" hidden>
+        <h2 id="cCountry"></h2>
+        <dl>
+          <dt>دائرة العرض</dt><dd id="cLat"></dd>
+          <dt>خط الطول</dt><dd id="cLon"></dd>
+          <dt>نصف الكرة</dt><dd id="cHemi"></dd>
+        </dl>
+      </div>
+      <div id="tripsBody" hidden>
+        <div class="trips" id="tripList"></div>
+        <p class="trip-text" id="tripText"></p>
+        <div class="trip-ctl">
+          <button type="button" class="pill small" id="tripPlay"><span data-i="pause"></span>إيقاف</button>
+          <button type="button" class="pill small" id="tripAgain"><span data-i="redo"></span>من البداية</button>
+        </div>
+      </div>
+      <div id="quizBody" hidden>
+        <p class="ask" id="qAsk"></p>
+        <p class="result" id="qResult"></p>
+        <button type="button" class="pill next" id="qNext">سؤال جديد</button>
+        <p class="score" id="qScore"></p>
+      </div>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="legend-lines" id="legendLines"></div>
+    <div class="controls">
+      <button type="button" class="round" id="zoomIn" aria-label="تكبير"><span data-i="plus"></span></button>
+      <button type="button" class="round" id="zoomOut" aria-label="تصغير"><span data-i="minus"></span></button>
+      <button type="button" class="pill small" id="toJordan"><span data-i="pin"></span>الأردن</button>
+      <button type="button" class="pill small" id="spin"><span data-i="spin"></span>دوران</button>
+    </div>
+    <p class="credit">Natural Earth (public domain) · Unicode CLDR — مسارات الرحلات تقريبية</p>
+  </main>
+
+  <script src="world.js"></script>
+  <script type="module" src="globe.js"></script>
+</body>
+</html>

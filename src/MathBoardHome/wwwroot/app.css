@@ -171,9 +171,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .grid {
   align-self: center;
   display: grid;
-  /* eight columns of icons beside the board icon: up to sixteen buttons in two rows */
-  width: min(100%, calc(var(--u) * 122));
-  grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(8, minmax(0, 1fr));
+  /* nine columns of icons beside the board icon: up to eighteen buttons in two rows */
+  width: min(100%, calc(var(--u) * 132));
+  grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(9, minmax(0, 1fr));
   grid-auto-rows: auto;
   column-gap: calc(var(--u) * 1);
   row-gap: calc(var(--u) * .6);
