@@ -6,6 +6,7 @@ import { GLTFLoader } from "./lib/three/GLTFLoader.js";
 import { DRACOLoader } from "./lib/three/DRACOLoader.js";
 import { mergeGeometries } from "./lib/three/BufferGeometryUtils.js";
 import { ANATOMY, BODY_SYSTEMS, nameFor } from "./anatomy.js";
+import { heartFlow, reflexArc, neuron } from "./motion.js";
 
 // ================================================================ icons
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -16,6 +17,11 @@ const ICONS = {
   reset: P('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   spin: P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
   cut: P('<path d="M4 20 20 4"/><path d="M14 4h6v6"/><circle cx="7" cy="7" r="3"/>'),
+  drop: P('<path d="M12 2.7c-3.3 4.2-6 7.6-6 11.3a6 6 0 0 0 12 0c0-3.7-2.7-7.1-6-11.3z"/>'),
+  play: P('<path d="M7 4v16l13-8z"/>'),
+  pause: P('<path d="M8 4v16M16 4v16"/>'),
+  prev: P('<path d="m9 6 6 6-6 6"/>'),
+  next: P('<path d="m15 6-6 6 6 6"/>'),
   tag: P('<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
 };
 document.querySelectorAll("[data-i]").forEach((el) => { el.innerHTML = ICONS[el.dataset.i] || ""; });
@@ -43,9 +49,13 @@ const MODELS = [
     file: "body/eye.glb", credit: HRA, anatomy: "EYE", view: [-.7, .3, 1],
     labels: ["القرنية", "القزحية", "البؤبؤ (الحدقة)", "العدسة", "الشبكية", "الصلبة", "المشيمية", "العصب البصري", "العضلة المستقيمة العلوية"] },
   { group: "جسم الإنسان", id: "heart", name: "القلب والأوعية الكبيرة", color: "#C8443E", lesson: BODY_LESSON + " (الجهاز الدوري)",
-    desc: "حجرات القلب الأربع وصماماته والشرايين التاجية. الأحمر شرايين والأزرق أوردة. شغّلي «مقطع» لترَي الحجرات من الداخل.",
-    file: "body/heart.glb", credit: HRA, anatomy: "HEART", fit: 1.45,
+    desc: "حجرات القلب الأربع وصماماته والشرايين التاجية. الأحمر شرايين والأزرق أوردة. شغّلي «حركة الدم» لتتبّعي مسار الدم خطوة خطوة.",
+    file: "body/heart.glb", credit: HRA, anatomy: "HEART", fit: 1.45, flow: true,
     labels: ["الأذين الأيمن", "الأذين الأيسر", "البطين الأيمن", "البطين الأيسر", "قوس الأبهر", "الوريد الأجوف العلوي", "الوريد الأجوف السفلي", "الجذع الرئوي (الشريان الرئوي)", "الأوردة الرئوية", "الشرايين التاجية"] },
+  { group: "جسم الإنسان", id: "reflex", name: "الفعل المنعكس", color: "#F2B630", lesson: "الثامن، العلوم: الضبط والتنظيم",
+    desc: "لماذا نسحب يدنا عن الشيء الساخن قبل أن نشعر بالألم؟ تابعي السيال العصبي خطوة خطوة.", build: reflexArc, motion: true, callouts: true, fit: 1.12 },
+  { group: "جسم الإنسان", id: "neuron", name: "الخلية العصبية والسيال العصبي", color: "#B48FD9", lesson: "الثامن، العلوم: الضبط والتنظيم",
+    desc: "أجزاء الخلية العصبية (العصبون)، وكيف ينتقل السيال العصبي فيها ثم إلى الخلية التالية.", build: neuron, motion: true, fit: 1.12 },
   { group: "جسم الإنسان", id: "respiratory", name: "الجهاز التنفسي", color: "#F0A7A7", lesson: BODY_LESSON + " (الجهاز التنفسي)",
     desc: "الحنجرة والقصبة الهوائية وتفرّعاتها، والرئتان بفصوصهما: ثلاثة في اليمنى واثنان في اليسرى.",
     file: "body/respiratory.glb", credit: HRA, anatomy: "RESPIRATORY",
@@ -115,7 +125,7 @@ let showNames = true;
 let autoSpin = false;
 
 function resize() {
-  const r = $("stage").getBoundingClientRect();
+  const r = canvas.getBoundingClientRect();
   renderer.setSize(r.width, r.height, false);
   camera.aspect = r.width / Math.max(1, r.height);
   camera.updateProjectionMatrix();
@@ -128,6 +138,7 @@ function clear() {
     root.traverse((o) => { o.geometry?.dispose?.(); if (o.material) [].concat(o.material).forEach((m) => m.dispose?.()); });
   }
   root = null;
+  stopStory();
   labels.forEach((l) => { l.el.remove(); l.line?.remove(); });
   labels = [];
   tickers = [];
@@ -137,13 +148,17 @@ function clear() {
 }
 
 /** Frames the model: centred at the origin, camera far enough to see it whole. */
-function frame(obj, distanceFactor = 1.6, view = null) {
+function frame(obj, distanceFactor = 1.6, view = null, fitBox = false) {
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   obj.position.sub(center);
   const radius = Math.max(size.x, size.y, size.z) / 2 || 1;
-  const dist = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * distanceFactor * .62;
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // fitBox: fill the stage's width and height with the model, leaving a margin for its names
+  const dist = fitBox
+    ? Math.max(size.y / 2 / tv, size.x / 2 / (tv * camera.aspect)) * distanceFactor + size.z / 2
+    : (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * distanceFactor * .62;
   camera.near = dist / 100;
   camera.far = dist * 100;
   camera.updateProjectionMatrix();
@@ -157,14 +172,28 @@ function frame(obj, distanceFactor = 1.6, view = null) {
 }
 const home = { position: new THREE.Vector3(0, 0, 5), dist: 5 };
 
-function addLabel(text, obj, offset = new THREE.Vector3()) {
+function addLabel(text, obj, offset = new THREE.Vector3(), below = false, stem = 0) {
   const el = document.createElement("div");
-  el.className = "label";
+  el.className = below ? "label below" : "label";
+  if (stem) el.style.setProperty("--stem", `calc(var(--u) * ${stem})`);
   el.textContent = text;
   el.hidden = !showNames;
   $("labels").appendChild(el);
-  labels.push({ el, obj, offset });
+  const entry = { el, obj, offset, below };
+  labels.push(entry);
+  return entry;
 }
+function removeLabel(entry) {
+  entry.el.remove();
+  entry.line?.remove();
+  labels = labels.filter((l) => l !== entry);
+}
+const motionCtx = {
+  addLabel,
+  removeLabel,
+  // hides (or brings back) the model's own names while a story shows its own
+  setOtherLabels(on) { for (const l of labels) if (!on || l.storyHidden) { l.hiddenBySystem = !on; l.storyHidden = !on; } },
+};
 
 const tmp = new THREE.Vector3();
 const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -189,7 +218,7 @@ function placeCallouts() {
   const gap = r.width * .03;
   const sysW = $("systems").hidden ? 0 : $("systems").getBoundingClientRect().width + r.width * .02;
   const cols = { left: [], right: [] };
-  const bottom = $("controls").getBoundingClientRect().top - r.top - 10;
+  const bottom = Math.min($("controls").getBoundingClientRect().top - r.top, r.height) - 10;
   for (const l of labels) {
     const visible = showNames && !l.hiddenBySystem;
     l.obj.getWorldPosition(tmp);
@@ -226,7 +255,7 @@ function placeCallouts() {
 }
 
 function placeLabels() {
-  if (currentModel?.anatomy && root) return placeCallouts();
+  if ((currentModel?.anatomy || currentModel?.callouts) && root) return placeCallouts();
   const r = canvas.getBoundingClientRect();
   const camDir = new THREE.Vector3();
   camera.getWorldDirection(camDir);
@@ -236,7 +265,7 @@ function placeLabels() {
     const behind = toPoint.normalize().dot(camDir) < 0;
     tmp.project(camera);
     const x = (tmp.x * .5 + .5) * r.width, y = (-tmp.y * .5 + .5) * r.height;
-    l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, calc(-100% - 10px))`;
+    l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${l.below ? "var(--stem, 10px)" : "calc(-100% - var(--stem, 10px))"})`;
     l.el.style.display = behind || !showNames || l.hiddenBySystem ? "none" : "";
     // dim labels whose part is on the far side of the model
     const depthSide = l.obj.getWorldPosition(new THREE.Vector3()).sub(controls.target).dot(camera.position.clone().sub(controls.target).normalize());
@@ -249,6 +278,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(.05, (now - last) / 1000);
   last = now;
   tickers.forEach((t) => t(dt));
+  storyTick(dt);
   if (autoSpin && root) root.rotation.y += dt * .35;
   if (cutOn) { camera.getWorldDirection(clipPlane.normal); clipPlane.constant = -clipPlane.normal.dot(controls.target); }
   controls.update();
@@ -635,14 +665,16 @@ async function show(m) {
   $("desc").textContent = m.desc;
   $("credit").textContent = m.credit ? "3D: " + m.credit : "";
   renderSystems(m);
-  document.querySelector(".hint")?.toggleAttribute("hidden", !!m.anatomy);
+  document.querySelector(".hint")?.toggleAttribute("hidden", !!(m.anatomy || m.motion));
+  $("flow").hidden = !m.flow;
   $("cut").hidden = !(m.anatomy || m.bone);
   setCut(false);
   try {
     if (m.build) {
-      root = m.build();
+      root = m.build(motionCtx);
       scene.add(root);
-      frame(root, m.id === "solar" ? 1.15 : m.id === "plant-cell" ? 2 : 1.6);
+      if (root.userData.story) startStory(root.userData.story);
+      frame(root, m.fit || (m.id === "solar" ? 1.15 : m.id === "plant-cell" ? 2 : 1.6), null, !!m.motion);
       if (m.id === "solar") { home.position.set(0, home.dist * .75, home.dist * .75); camera.position.copy(home.position); }
     } else {
       $("loading").hidden = false;
@@ -663,6 +695,85 @@ async function show(m) {
     $("loading").hidden = true;
   }
 }
+
+// ================================================================ stories (things that move, step by step)
+let story = null;
+function startStory(s) {
+  stopStory();
+  story = s;
+  s.t = 0; s.i = -1; s.speed = 1; s.playing = true;
+  s.starts = [];
+  let acc = 0;
+  for (const st of s.steps) { s.starts.push(acc); acc += st.d; }
+  s.total = acc;
+  $("story").hidden = false;
+  $("storyText").hidden = false;
+  $("stage").classList.add("storying");
+  resize();
+  setPlaying(true);
+  $("storySlow").classList.remove("on");
+}
+function stopStory() {
+  if (!story) return;
+  story.stop?.();
+  story = null;
+  $("story").hidden = true;
+  $("storyText").hidden = true;
+  $("stage").classList.remove("storying");
+  resize();
+  if ($("flow").classList.contains("on")) { camera.position.copy(home.position); controls.target.set(0, 0, 0); }
+  $("flow").classList.remove("on");
+}
+function goStep(k) {
+  if (!story) return;
+  story.t = story.starts[(k + story.steps.length) % story.steps.length] + .001;
+}
+function setPlaying(on) {
+  story.playing = on;
+  $("storyPlay").innerHTML = ICONS[on ? "pause" : "play"];
+  $("storyPlay").setAttribute("aria-label", on ? "إيقاف مؤقت" : "تشغيل");
+}
+function storyTick(dt) {
+  if (!story) return;
+  const step = story.playing ? dt * story.speed : 0;
+  story.t = (story.t + step) % story.total;
+  let i = story.steps.length - 1;
+  while (i > 0 && story.starts[i] > story.t) i--;
+  if (i !== story.i) {
+    story.i = i;
+    const num = document.createElement("b");
+    const ar = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+    num.textContent = ar(i + 1) + " من " + ar(story.steps.length);
+    $("storyText").replaceChildren(num, story.steps[i].text);
+  }
+  story.update(story.t, i, (story.t - story.starts[i]) / story.steps[i].d, step);
+}
+$("storyPlay").addEventListener("click", () => story && setPlaying(!story.playing));
+$("storyPrev").addEventListener("click", () => story && goStep(story.i - 1));
+$("storyNext").addEventListener("click", () => story && goStep(story.i + 1));
+$("storySlow").addEventListener("click", () => {
+  if (!story) return;
+  story.speed = story.speed === 1 ? .5 : 1;
+  $("storySlow").classList.toggle("on", story.speed !== 1);
+});
+$("flow").addEventListener("click", () => {
+  if (story) return stopStory();
+  const model = root?.children[0];
+  if (!model || currentModel?.id !== "heart") return;
+  setCut(false);
+  startStory(heartFlow(model, motionCtx));
+  // come closer to the heart: frame only what stays visible during the flow
+  const box = new THREE.Box3(), part = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (o.isMesh && o.visible && o.userData.part) box.union(part.setFromObject(o)); });
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = Math.max(size.y / 2 / tv, size.x / 2 / (tv * camera.aspect)) * 1.15 + size.z / 2;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(center);
+  camera.position.copy(center).addScaledVector(dir, dist);
+  $("flow").classList.add("on");
+});
 
 // ================================================================ list and controls
 const list = $("list");
@@ -711,4 +822,4 @@ canvas.addEventListener("pointerdown", () => document.querySelector(".hint")?.re
 resize();
 const wanted = new URLSearchParams(location.search).get("m");
 show(MODELS.find((m) => m.id === wanted) || MODELS[0]);
-window.__models = { show: (id) => show(MODELS.find((m) => m.id === id)) };
+window.__models = { show: (id) => show(MODELS.find((m) => m.id === id)), step: (k) => goStep(k) };
