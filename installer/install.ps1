@@ -212,6 +212,23 @@ Step 'Starting automatically at sign-in (all accounts)'
 Set-ItemProperty -Path $RunKey -Name $AppName -Value ('"' + $Exe + '"')
 Say 'Done.' Green
 
+Step 'Automatic updates'
+try {
+    Copy-Item (Join-Path $PSScriptRoot 'update.ps1') (Join-Path $Dest 'update.ps1') -Force
+    $updAction = New-ScheduledTaskAction -Execute 'powershell.exe' `
+        -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Dest 'update.ps1') + '"')
+    $atBoot = New-ScheduledTaskTrigger -AtStartup
+    $atBoot.Delay = 'PT2M'
+    $daily = New-ScheduledTaskTrigger -Daily -At '10:30'
+    $updPrincipal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $updSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+    Register-ScheduledTask -TaskName 'MathBoardHome Updater' -Action $updAction -Trigger @($atBoot, $daily) `
+        -Principal $updPrincipal -Settings $updSettings -Force | Out-Null
+    Say 'New versions will install by themselves (at start-up and every day at 10:30).' Green
+} catch {
+    Say "Could not set up automatic updates ($($_.Exception.Message))." Yellow
+}
+
 $linkName = 'الرئيسية - غرفة الرياضيات.lnk'
 foreach ($folder in @("$env:PUBLIC\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs")) {
     try {

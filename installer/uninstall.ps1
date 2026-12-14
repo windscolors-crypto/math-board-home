@@ -16,6 +16,7 @@ if ($answer -notmatch '^[Yy]$') { Write-Host 'Nothing was changed.'; exit 0 }
 Get-Process -Name $AppName -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name $AppName -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'MathBoardHome Updater' -Confirm:$false -ErrorAction SilentlyContinue
 
 $linkName = 'الرئيسية - غرفة الرياضيات.lnk'
 foreach ($folder in @("$env:PUBLIC\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs")) {

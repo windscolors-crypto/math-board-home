@@ -28,6 +28,7 @@ jobs:
           New-Item -ItemType Directory -Force "$out/app", "$out/installer" | Out-Null
           Copy-Item src/MathBoardHome/bin/Release/* "$out/app" -Recurse
           Get-ChildItem "$out/app" -Filter *.pdb | Remove-Item
+          Set-Content -Path "$out/app/version.txt" -Value "v1.0.$env:GITHUB_RUN_NUMBER" -Encoding ascii
           Copy-Item installer/*.ps1 "$out/installer"
           Copy-Item installer/install.bat, installer/uninstall.bat, installer/steps-ar.txt $out
           Compress-Archive -Path $out -DestinationPath dist/MathBoardHome.zip
