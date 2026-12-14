@@ -65,6 +65,10 @@
     timer: P('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),
     poll: P('<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="7" width="3" height="11"/><rect x="17" y="10" width="3" height="8"/>'),
     minus: P('<path d="M5 12h14"/>'),
+    dictation: P('<path d="M4 20h16M4 14h7"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L11 15l-4 1 1-4Z"/>'),
+    speaker: P('<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+    shuffle: P('<path d="M2 18h3.5a4 4 0 0 0 3.3-1.7l6.4-8.6A4 4 0 0 1 18.5 6H22M2 6h3.5a4 4 0 0 1 3.3 1.7l.9 1.2M22 18h-3.5a4 4 0 0 1-3.3-1.7l-.9-1.2"/><path d="m19 3 3 3-3 3M19 15l3 3-3 3"/>'),
+    eye: P('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'),
     x: P('<path d="M18 6 6 18M6 6l12 12"/>'),
   };
   const paintIcons = (root = document) =>
@@ -113,6 +117,8 @@
     { id: "lines", name: "سطور" },
     { id: "dots", name: "نقاط" },
     { id: "axes", name: "محاور إحداثية" },
+    { id: "ar-lines", name: "أسطر عربية" },
+    { id: "en-lines", name: "أسطر إنجليزية" },
   ];
 
   const state = {
@@ -245,6 +251,39 @@
     if (grid === "dots") {
       const s = 30 * scale;
       for (let y = s; y < h; y += s) for (let x = s; x < w; x += s) { ctx.beginPath(); ctx.arc(x, y, 1.6 * Math.max(scale, .6), 0, Math.PI * 2); ctx.fill(); }
+    }
+    if (grid === "ar-lines" || grid === "en-lines") {
+      // writing lines: a red margin, a strong writing line and a dashed guide for the size of the letters
+      const blue = dark ? "rgba(255,255,255,.5)" : "rgba(31,95,214,.42)";
+      const guide = dark ? "rgba(255,255,255,.28)" : "rgba(31,95,214,.24)";
+      const red = dark ? "rgba(255,140,140,.6)" : "rgba(224,49,49,.42)";
+      const lw = Math.max(1, 1.6 * scale);
+      const hline = (y, color, dash, width = lw) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath(); ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(w, Math.round(y) + .5); ctx.stroke();
+      };
+      const dash = [10 * scale, 8 * scale];
+      if (grid === "ar-lines") {
+        // Arabic: the letters sit on the line; the dashed line shows the height of the letter bodies
+        const row = 96 * scale;
+        for (let y = row; y < h; y += row) { hline(y - 34 * scale, guide, dash, Math.max(1, scale)); hline(y, blue, []); }
+        ctx.setLineDash([]); ctx.strokeStyle = red; ctx.lineWidth = lw;
+        const mx = w - 70 * scale;
+        ctx.beginPath(); ctx.moveTo(mx + .5, 0); ctx.lineTo(mx + .5, h); ctx.stroke();
+      } else {
+        // English handwriting paper: top line, dashed middle line, base line (red) and a faint descender line
+        const row = 150 * scale, top = 40 * scale;
+        for (let y = top; y + 110 * scale < h; y += row) {
+          hline(y, blue, []);
+          hline(y + 40 * scale, guide, dash, Math.max(1, scale));
+          hline(y + 80 * scale, red, [], lw * 1.3);
+          hline(y + 112 * scale, guide, [3 * scale, 6 * scale], Math.max(1, scale));
+        }
+        ctx.setLineDash([]); ctx.strokeStyle = red; ctx.lineWidth = lw;
+        const mx = 70 * scale;
+        ctx.beginPath(); ctx.moveTo(mx + .5, 0); ctx.lineTo(mx + .5, h); ctx.stroke();
+      }
+      ctx.setLineDash([]);
     }
     if (grid === "axes") {
       const s = 40 * scale;
@@ -608,6 +647,7 @@
     if (kind === "image") openImages();
     else if (kind === "timer") openTimer();
     else if (kind === "poll") openPoll();
+    else if (kind === "dictation") openDictation();
     else addTool(kind);
   }));
 
@@ -1448,7 +1488,7 @@
         const r = el.getBoundingClientRect();
         const room = window.innerHeight - $("stage").getBoundingClientRect().top - (window.innerHeight - $("stage").getBoundingClientRect().bottom);
         el.style.left = Math.max(12, (window.innerWidth - r.width) / 2) + "px";
-        el.style.top = Math.max(12, (room - r.height) / 2) + "px";
+        el.style.top = Math.max(12, Math.min((room - r.height) / 2, window.innerHeight - r.height - 12)) + "px";
       },
     };
     el.querySelector(".fp-x").addEventListener("click", () => { if (panel.onClose) panel.onClose(); el.remove(); });
@@ -1612,6 +1652,240 @@
       x.font = "500 22px Readex Pro, sans-serif";
       const pct = total ? Math.round((o.n / total) * 100) : 0;
       x.fillText(`${arabicDigits(o.n)} (${arabicDigits(pct)}٪)`, barRight - bw - 12, y + rowH / 2);
+    });
+    return c.toDataURL("image/png");
+  }
+
+  // ---------------------------------------------------------------- dictation test (إملاء)
+  const DICT_KEY = "mbh.dictation.v1";
+  const loadDictLists = () => {
+    try { const v = JSON.parse(localStorage.getItem(DICT_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  };
+  const saveDictLists = (lists) => {
+    try { localStorage.setItem(DICT_KEY, JSON.stringify(lists)); return true; } catch { return false; }
+  };
+  const isEnglish = (w) => /[A-Za-z]/.test(w) && !/[؀-ۿ]/.test(w);
+  const parseWords = (text) => text.split(/[\n,،;؛]+/).map((w) => w.trim().replace(/\s+/g, " ")).filter(Boolean).slice(0, 40);
+  const DICT_WHY = {
+    hamza: "همزة", taa: "تاء مربوطة", alif: "ألف مقصورة", lam: "لام شمسية لا تُلفظ", fariqa: "ألف فارقة", tanween: "تنوين",
+    double: "حرف مكرر", silent: "حرف لا يُلفظ", sound: "صوت بحرفين",
+  };
+  /** Splits a word into pieces; the pieces that are often misspelt carry the reason. */
+  function trickyParts(word) {
+    const chars = Array.from(word);
+    const why = new Array(chars.length).fill("");
+    const mark = (i, r) => { if (i >= 0 && i < chars.length && !why[i]) why[i] = r; };
+    if (isEnglish(word)) {
+      const low = word.toLowerCase();
+      for (let i = 1; i < chars.length; i++) if (/[a-z]/.test(low[i]) && low[i] === low[i - 1]) { mark(i - 1, "double"); mark(i, "double"); }
+      for (const m of low.matchAll(/\b(kn|wr|gn)/g)) mark(m.index, "silent");
+      for (const m of low.matchAll(/mb\b/g)) mark(m.index + 1, "silent");
+      for (const m of low.matchAll(/[aeiou][^aeiouy\s]e\b/g)) mark(m.index + 2, "silent");
+      for (const m of low.matchAll(/gh|ph|ch|sh|th/g)) { mark(m.index, "sound"); mark(m.index + 1, "sound"); }
+    } else {
+      const base = (i) => chars[i];
+      chars.forEach((c, i) => {
+        if ("ءأإآؤئ".includes(c)) mark(i, "hamza");
+        else if (c === "ة") mark(i, "taa");
+        else if (c === "ى") mark(i, "alif");
+        else if (c === "ً") { mark(i - 1, "tanween"); mark(i, "tanween"); if (chars[i + 1] === "ا") mark(i + 1, "tanween"); }
+      });
+      // the lam of "ال" before a sun letter is written but not said
+      const text = chars.join("");
+      for (const m of text.matchAll(/(^|[\s]|[وفبكل])ال(?=[تثدذرزسشصضطظلن])/g)) {
+        const at = m.index + m[1].length + 1;
+        if (!m[1] || /\s/.test(m[1]) || m.index === 0) mark(at, "lam");
+      }
+      // the silent alif after the waw of the plural: كتبوا
+      for (const m of text.matchAll(/وا(?=\s|$)/g)) if (m.index > 1) mark(m.index + 1, "fariqa");
+      // diacritics stay with their letter
+      chars.forEach((c, i) => { if (/[ً-ْ]/.test(c) && i > 0 && why[i - 1] && !why[i]) why[i] = why[i - 1]; });
+      void base;
+    }
+    const parts = [];
+    chars.forEach((c, i) => {
+      const last = parts[parts.length - 1];
+      if (last && last.why === why[i]) last.text += c; else parts.push({ text: c, why: why[i] });
+    });
+    return parts;
+  }
+  function wordHtml(word, colour) {
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    if (!colour) return esc(word);
+    return trickyParts(word).map((p) => (p.why ? `<mark class="dc-${p.why}">${esc(p.text)}</mark>` : esc(p.text))).join("");
+  }
+  const voiceFor = (word) => {
+    try {
+      const lang = isEnglish(word) ? "en" : "ar";
+      return speechSynthesis.getVoices().find((v) => (v.lang || "").toLowerCase().startsWith(lang)) || null;
+    } catch { return null; }
+  };
+  function sayWord(word) {
+    const v = voiceFor(word);
+    if (!v) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(word);
+      u.voice = v; u.lang = v.lang; u.rate = .75;
+      speechSynthesis.speak(u);
+    } catch { /* no speech on this computer */ }
+  }
+
+  let dictPanel = null;
+  function openDictation() {
+    if (dictPanel) dictPanel.el.remove();
+    const p = floatingPanel("إملاء", "dict-panel");
+    dictPanel = p;
+    p.onClose = () => { dictPanel = null; try { speechSynthesis.cancel(); } catch { /* none */ } };
+    let lists = loadDictLists();
+    let name = "", words = [], shown = new Set(), colour = true;
+    const kbd = (el) => el.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
+
+    function setup() {
+      p.el.classList.remove("in-class");
+      p.body.innerHTML = `
+        <div class="dc-saved"></div>
+        <div class="field-row"><input type="text" class="dc-name" placeholder="اسم القائمة، مثل: الهمزة المتوسطة"><button type="button" class="icon-btn" data-kbd3 aria-label="لوحة المفاتيح"><span data-i="keyboard"></span></button></div>
+        <textarea class="dc-words" rows="6" placeholder="اكتبي كل كلمة أو جملة في سطر:&#10;سأل&#10;مسؤول&#10;شاطئ&#10;beautiful"></textarea>
+        <p class="dc-note">تصلح للعربية والإنجليزية. افصلي بين الكلمات بسطر جديد أو فاصلة.</p>
+        <div class="pl-actions"><button type="button" class="dc-save">احفظي القائمة</button><button type="button" class="dc-del danger" hidden>احذفي القائمة</button><button type="button" class="dc-start primary">ابدئي الإملاء</button></div>`;
+      paintIcons(p.body);
+      const nameEl = p.body.querySelector(".dc-name"), wordsEl = p.body.querySelector(".dc-words");
+      kbd(nameEl); kbd(wordsEl);
+      nameEl.value = name;
+      wordsEl.value = words.join("\n");
+      p.body.querySelector("[data-kbd3]").addEventListener("click", () => {
+        if (document.activeElement !== wordsEl && document.activeElement !== nameEl) wordsEl.focus(); else send({ cmd: "keyboard" });
+      });
+      const del = p.body.querySelector(".dc-del");
+      const savedRow = () => {
+        const box = p.body.querySelector(".dc-saved");
+        box.textContent = "";
+        if (!lists.length) { box.innerHTML = '<span class="dc-note">لا توجد قوائم محفوظة بعد.</span>'; return; }
+        lists.forEach((l) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "dc-chip" + (l.name === name ? " on" : "");
+          b.textContent = `${l.name} (${arabicDigits(l.words.length)})`;
+          b.addEventListener("click", () => { name = l.name; words = l.words.slice(); setup(); });
+          box.appendChild(b);
+        });
+        del.hidden = !lists.some((l) => l.name === name);
+      };
+      savedRow();
+      p.body.querySelector(".dc-save").addEventListener("click", () => {
+        name = nameEl.value.trim(); words = parseWords(wordsEl.value);
+        if (!words.length) { toast("اكتبي كلمة واحدة على الأقل."); return; }
+        if (!name) name = "قائمة " + arabicDigits(lists.length + 1);
+        nameEl.value = name;
+        lists = lists.filter((l) => l.name !== name);
+        lists.unshift({ name, words });
+        toast(saveDictLists(lists) ? "حُفظت القائمة على هذا الجهاز." : "تعذّر الحفظ على هذا الجهاز.");
+        savedRow();
+      });
+      del.addEventListener("click", async () => {
+        if (!(await ask(`حذف قائمة «${name}»؟`, "احذفي"))) return;
+        lists = lists.filter((l) => l.name !== name);
+        saveDictLists(lists);
+        name = ""; words = [];
+        setup();
+      });
+      p.body.querySelector(".dc-start").addEventListener("click", () => {
+        name = nameEl.value.trim(); words = parseWords(wordsEl.value);
+        if (!words.length) { toast("اكتبي كلمة واحدة على الأقل."); wordsEl.focus(); return; }
+        shown = new Set();
+        inClass();
+        p.place();
+      });
+    }
+
+    function inClass() {
+      p.el.classList.add("in-class");
+      p.body.innerHTML = `
+        <div class="dc-tools">
+          <button type="button" class="dc-all"><span data-i="eye"></span><b>أظهري الكل</b></button>
+          <button type="button" class="dc-mix"><span data-i="shuffle"></span><b>خلط</b></button>
+          <label class="check"><input type="checkbox" class="dc-colour"> لوّني الحروف الصعبة</label>
+          <button type="button" class="dc-edit">تعديل القائمة</button>
+        </div>
+        <div class="dc-cards"></div>
+        <div class="dc-legend"></div>
+        <div class="pl-actions"><span class="dc-note">المسي البطاقة لإظهار الكلمة${voiceFor("a") || voiceFor("ا") ? "، والسماعة لنطقها" : ""}.</span><button type="button" class="dc-insert primary">أدرجي الإجابات في اللوح</button></div>`;
+      paintIcons(p.body);
+      const cards = p.body.querySelector(".dc-cards"), all = p.body.querySelector(".dc-all b");
+      const col = p.body.querySelector(".dc-colour");
+      col.checked = colour;
+      const render = () => {
+        cards.textContent = "";
+        words.forEach((w, i) => {
+          const c = document.createElement("div");
+          c.className = "dc-card" + (shown.has(i) ? " open" : "") + (isEnglish(w) ? " en" : "") + (w.length > 14 ? " longer" : w.length > 7 ? " long" : "") + (/\s/.test(w) ? " phrase" : "");
+          c.innerHTML = `<span class="dc-n">${arabicDigits(i + 1)}</span><button type="button" class="dc-word">${shown.has(i) ? wordHtml(w, colour) : "؟"}</button>`;
+          c.querySelector(".dc-word").addEventListener("click", () => { if (shown.has(i)) shown.delete(i); else shown.add(i); render(); });
+          if (voiceFor(w)) {
+            const s = document.createElement("button");
+            s.type = "button"; s.className = "dc-say"; s.setAttribute("aria-label", "انطقي الكلمة");
+            s.innerHTML = '<span data-i="speaker"></span>';
+            s.addEventListener("click", () => sayWord(w));
+            c.appendChild(s);
+          }
+          cards.appendChild(c);
+        });
+        paintIcons(cards);
+        // shrink a word that does not fit its card instead of breaking it in the middle
+        cards.querySelectorAll(".dc-card.open .dc-word").forEach((el) => {
+          let f = parseFloat(getComputedStyle(el).fontSize);
+          for (let n = 0; n < 12 && el.scrollWidth > el.clientWidth + 1 && f > 12; n++) { f *= .9; el.style.fontSize = f + "px"; }
+        });
+        all.textContent = shown.size === words.length ? "أخفي الكل" : "أظهري الكل";
+        // legend: only the reasons that appear in the shown words
+        const reasons = new Set();
+        if (colour) words.forEach((w, i) => { if (shown.has(i)) trickyParts(w).forEach((pt) => pt.why && reasons.add(pt.why)); });
+        p.body.querySelector(".dc-legend").innerHTML = [...reasons].map((r) => `<span><mark class="dc-${r}">${["double", "silent", "sound"].includes(r) ? "a" : "أ"}</mark>${DICT_WHY[r]}</span>`).join("");
+      };
+      p.body.querySelector(".dc-all").addEventListener("click", () => {
+        shown = shown.size === words.length ? new Set() : new Set(words.map((_, i) => i));
+        render();
+      });
+      p.body.querySelector(".dc-mix").addEventListener("click", () => {
+        for (let i = words.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [words[i], words[j]] = [words[j], words[i]]; }
+        shown = new Set();
+        render();
+      });
+      col.addEventListener("change", () => { colour = col.checked; render(); });
+      p.body.querySelector(".dc-edit").addEventListener("click", () => { setup(); p.place(); });
+      p.body.querySelector(".dc-insert").addEventListener("click", () => insertImage(dictationSheet(name, words)));
+      render();
+    }
+
+    try { speechSynthesis.addEventListener("voiceschanged", () => { if (p.el.classList.contains("in-class") && p.el.isConnected) inClass(); }); } catch { /* none */ }
+    if (lists.length) { name = lists[0].name; words = lists[0].words.slice(); }
+    setup();
+    p.place();
+  }
+  /** The answers as a numbered list picture to place on the board. */
+  function dictationSheet(title, words) {
+    const perCol = Math.ceil(words.length / (words.length > 10 ? 2 : 1));
+    const cols = Math.ceil(words.length / perCol);
+    const colW = 420, rowH = 58, top = title ? 84 : 26;
+    const w = colW * cols + 40, h = top + perCol * rowH + 24;
+    const c = document.createElement("canvas");
+    c.width = w * 2; c.height = h * 2;
+    const x = c.getContext("2d");
+    x.scale(2, 2);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#DDE4EA"; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2);
+    x.textBaseline = "middle";
+    if (title) { x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#17324A"; x.font = "500 30px Readex Pro, sans-serif"; x.fillText(title, w - 28, 44); }
+    words.forEach((word, i) => {
+      const col = Math.floor(i / perCol), row = i % perCol;
+      const right = w - 20 - col * colW, y = top + row * rowH + rowH / 2;
+      x.direction = "rtl"; x.textAlign = "right";
+      x.fillStyle = "#2E7D57"; x.font = "500 24px Readex Pro, sans-serif";
+      x.fillText(arabicDigits(i + 1) + ".", right - 8, y);
+      x.fillStyle = "#17324A"; x.font = "500 30px Readex Pro, sans-serif";
+      if (isEnglish(word)) { x.direction = "ltr"; x.textAlign = "right"; }
+      x.fillText(word, right - 56, y, colW - 80);
     });
     return c.toDataURL("image/png");
   }
