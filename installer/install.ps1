@@ -97,13 +97,22 @@ function Find-Shortcuts([string]$pattern) {
         Get-ChildItem $root -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
             try { $lnk = $shell.CreateShortcut($_.FullName) } catch { return }
             $target = $lnk.TargetPath
-            if (-not $target -or -not $target.ToLower().EndsWith('.exe') -or -not (Test-Path $target)) { return }
+            $lnkArgs = $lnk.Arguments
+            # Programs installed with Windows Installer often have "advertised" shortcuts whose
+            # target reads as an icon file under C:\Windows\Installer. That file is not the
+            # program, so keep the shortcut itself, which Windows opens correctly for everyone.
+            if ($target -and $target -like "$env:windir\Installer\*") {
+                if ($_.FullName -notlike "$env:ProgramData*" -and $_.FullName -notlike "$env:PUBLIC*") { return }
+                $target = $_.FullName
+                $lnkArgs = ''
+            }
+            elseif (-not $target -or -not $target.ToLower().EndsWith('.exe') -or -not (Test-Path $target)) { return }
             if ($target -match '(?i)unins|setup|update') { return }
             if (($_.BaseName + ' ' + $target) -notmatch $pattern) { return }
-            $key = ($target + '|' + $lnk.Arguments).ToLower()
+            $key = ($target + '|' + $lnkArgs).ToLower()
             if ($seen.ContainsKey($key)) { return }
             $seen[$key] = $true
-            [pscustomobject]@{ Name = $_.BaseName; Path = $target; Args = $lnk.Arguments }
+            [pscustomobject]@{ Name = $_.BaseName; Path = $target; Args = $lnkArgs }
         }
     }
 }
@@ -146,6 +155,13 @@ function Json-Target($p) {
 }
 
 $text = [IO.File]::ReadAllText($Config)
+
+# Version 1.0.4 could save an icon file under C:\Windows\Installer as the program; ask again.
+$badTarget = '\{\s*"path"\s*:\s*"[^"]*\\\\Installer\\\\[^"]*"\s*,\s*"args"\s*:\s*"[^"]*"\s*\}'
+if ($text -match $badTarget) {
+    $text = ([regex]$badTarget).Replace($text, '"__BOARD_PROGRAM__"', 1)
+    Say 'The KALBOARD button pointed at the wrong file; please choose the program again.' Yellow
+}
 
 # ------------------------------------------------------------------ board program
 if ($text.Contains('"__BOARD_PROGRAM__"')) {
