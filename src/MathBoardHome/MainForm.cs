@@ -35,6 +35,8 @@ namespace MathBoardHome
         private List<WindowTracker.OpenWindow> _openWindows = new List<WindowTracker.OpenWindow>();
         private string _lastWindowsJson = "";
         private HomeButton _home;
+        private readonly Timer _foregroundPoll = new Timer { Interval = 600 };
+        private bool? _homeInFront;
 
         public int ExitCode { get; private set; }
 
@@ -70,17 +72,10 @@ namespace MathBoardHome
             // of open programs shown on the home screen while it is in front.
             ApplyShell();
             _windowsPoll.Tick += (s, e) => SendWindows(force: false);
-            Activated += (s, e) =>
-            {
-                _home?.Hide();
-                SendWindows(force: true);
-                _windowsPoll.Start();
-            };
-            Deactivate += (s, e) =>
-            {
-                _windowsPoll.Stop();
-                if (_home != null && !_allowClose) _home.Show();
-            };
+            // The home button shows only while another program is in front. Activated/Deactivate
+            // can't tell this: focus moving into the WebView2 page also "deactivates" the form.
+            _foregroundPoll.Tick += (s, e) => UpdateForeground();
+            _foregroundPoll.Start();
             FormClosed += (s, e) =>
             {
                 Taskbar.Restore();
@@ -106,6 +101,42 @@ namespace MathBoardHome
                 _home = null;
             }
         }
+
+        private void UpdateForeground()
+        {
+            if (_allowClose) return;
+            bool inFront = IsOurWindow(GetForegroundWindow());
+            if (inFront == _homeInFront) return;
+            _homeInFront = inFront;
+            if (inFront)
+            {
+                _home?.Hide();
+                SendWindows(force: true);
+                _windowsPoll.Start();
+            }
+            else
+            {
+                _windowsPoll.Stop();
+                _home?.Show();
+            }
+        }
+
+        /// <summary>True for this window, the WebView2 windows inside it, the home button, or nothing in front.</summary>
+        private bool IsOurWindow(IntPtr fg)
+        {
+            if (fg == IntPtr.Zero) return true;
+            if (fg == Handle || IsChild(Handle, fg)) return true;
+            if (_home != null && fg == _home.Handle) return true;
+            GetWindowThreadProcessId(fg, out uint pid);
+            if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return true;
+            IntPtr root = GetAncestor(fg, 2 /* GA_ROOT */);
+            return root == Handle;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent, IntPtr child);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 
         /// <summary>Brings the home screen in front of every program (the programs stay open).</summary>
         private void BringHome()
@@ -434,6 +465,7 @@ namespace MathBoardHome
                 _usbPoll.Dispose();
                 _adminTimeout.Dispose();
                 _windowsPoll.Dispose();
+                _foregroundPoll.Dispose();
             }
             base.Dispose(disposing);
         }

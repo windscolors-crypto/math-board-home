@@ -478,7 +478,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* narrow or portrait screens */
-@media (max-aspect-ratio: 4/3) {
+/* projectors and older boards (4:3, 5:4): four columns, the board icon spans three rows,
+   everything still fits on one screen without scrolling */
+@media (max-aspect-ratio: 3/2) {
+  :root { --u: min(1.2vw, 1.6vh); --ic: calc(var(--u) * 6.2); }
+  .home { padding-top: calc(var(--u) * 1.6); padding-bottom: calc(var(--u) * 1.2); }
+  .clock-time { font-size: calc(var(--u) * 6.4); }
+  .search { margin-top: calc(var(--u) * 1.4); }
+  .grid { row-gap: calc(var(--u) * .6); }
+  .grid { grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(4, var(--cell)); }
+  .app.hero { grid-row: span 3; }
+}
+/* portrait screens */
+@media (max-aspect-ratio: 1/1) {
   html, body { overflow: auto; }
   .home { height: auto; min-height: 100%; }
   .grid { grid-template-columns: repeat(3, var(--cell)); }

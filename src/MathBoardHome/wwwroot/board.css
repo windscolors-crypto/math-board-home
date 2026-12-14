@@ -328,7 +328,7 @@ input[type="range"] { width: 100%; height: calc(var(--u) * 4); accent-color: var
 .toast {
   position: fixed;
   z-index: 20;
-  bottom: calc(var(--bar-h) + var(--u) * 2);
+  top: calc(var(--u) * 2);  /* top of the screen, clear of the toolbar and its menus */
   left: 50%;
   transform: translateX(-50%);
   padding: calc(var(--u) * 1.2) calc(var(--u) * 2.6);
