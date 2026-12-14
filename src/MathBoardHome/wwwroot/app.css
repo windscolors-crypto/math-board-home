@@ -482,12 +482,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* projectors and older boards (4:3, 5:4): four columns, the board icon spans three rows,
    everything still fits on one screen without scrolling */
 @media (max-aspect-ratio: 3/2) {
-  :root { --u: min(1.2vw, 1.55vh); --ic: calc(var(--u) * 5.8); }
+  :root { --u: min(1.2vw, 1.55vh); --ic: calc(var(--u) * 5.4); }
   .home { padding-top: calc(var(--u) * 1.6); padding-bottom: calc(var(--u) * 1.2); }
   .clock-time { font-size: calc(var(--u) * 5.8); }
   .search { margin-top: calc(var(--u) * 1.4); }
   .grid { row-gap: calc(var(--u) * .3); }
-  .grid { width: 100%; grid-template-columns: calc(var(--ic-hero) + var(--u) * 3) repeat(5, minmax(0, 1fr)); }
+  .grid { width: 100%; grid-template-columns: calc(var(--ic-hero) + var(--u) * 3) repeat(6, minmax(0, 1fr)); }
   .app.hero { grid-row: span 3; }
 }
 /* portrait screens */

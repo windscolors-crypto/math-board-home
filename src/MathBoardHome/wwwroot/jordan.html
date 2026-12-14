@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>خريطة الأردن</title>
+  <link rel="stylesheet" href="jordan.css">
+</head>
+<body>
+  <header class="top">
+    <button type="button" class="pill" data-home><span data-i="home"></span>الرئيسية</button>
+    <h1>خريطة الأردن</h1>
+    <div class="modes" role="tablist">
+      <button type="button" class="tab on" id="modeExplore" role="tab">استكشاف</button>
+      <button type="button" class="tab" id="modeQuiz" role="tab">اختبار</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="map-wrap">
+      <svg id="map" viewBox="70 22 406 450" aria-label="خريطة محافظات الأردن"></svg>
+      <p class="legend" id="legend"></p>
+    </div>
+
+    <aside class="side">
+      <!-- explore -->
+      <section id="explore">
+        <div class="row">
+          <span class="row-title">رحلة في وطني</span>
+          <div class="chips" id="grades"></div>
+        </div>
+        <div class="row">
+          <span class="row-title">لوّني حسب</span>
+          <div class="chips" id="colorBy"><button type="button" class="chip toggle on" id="names"><span data-i="tag"></span> الأسماء</button></div>
+        </div>
+        <article class="card" id="card">
+          <p class="empty">المسي أي محافظة لتظهر معلوماتها</p>
+        </article>
+      </section>
+
+      <!-- quiz -->
+      <section id="quiz" hidden>
+        <p class="ask" id="ask"></p>
+        <p class="result" id="result"></p>
+        <div class="score"><span>صح <b id="good">٠</b></span><span>محاولات <b id="tries">٠</b></span></div>
+        <button type="button" class="pill" id="skip"><span data-i="next"></span>سؤال آخر</button>
+        <button type="button" class="pill" id="restart"><span data-i="redo"></span>ابدئي من جديد</button>
+      </section>
+    </aside>
+  </main>
+  <p class="credit">الحدود: geoBoundaries / Wikimedia (CC BY 2.5)، والدول المجاورة: Natural Earth. الحدود والمساحات تقريبية للتعليم.</p>
+
+  <script src="jordan-geo.js"></script>
+  <script src="jordan.js"></script>
+</body>
+</html>
