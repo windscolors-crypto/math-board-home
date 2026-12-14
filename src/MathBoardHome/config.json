@@ -109,6 +109,16 @@
       "keywords": ["فيزياء", "كيمياء", "علوم", "PhET"]
     },
     {
+      "id": "periodic",
+      "name": "الجدول الدوري",
+      "icon": "table",
+      "color": "#B45309",
+      "type": "page",
+      "url": "periodic.html",
+      "since": 12,
+      "keywords": ["عناصر", "ذرة", "نموذج بور", "توزيع إلكتروني", "كيمياء"]
+    },
+    {
       "id": "whatsapp",
       "name": "واتساب ويب",
       "icon": "chat",

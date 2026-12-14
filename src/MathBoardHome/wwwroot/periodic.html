@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الجدول الدوري</title>
+  <link rel="stylesheet" href="periodic.css">
+</head>
+<body>
+  <header class="top">
+    <button type="button" class="pill" data-home><span data-i="home"></span>الرئيسية</button>
+    <h1>الجدول الدوري</h1>
+    <p class="hint">المسي أي عنصر لترَي توزيع إلكتروناته</p>
+  </header>
+
+  <!-- The table is laid out left-to-right like every printed periodic table -->
+  <main class="table-wrap">
+    <div class="ptable" id="ptable" dir="ltr"></div>
+    <ul class="legend" id="legend"></ul>
+  </main>
+
+  <!-- Bohr model of the chosen element -->
+  <div class="layer" id="detail" hidden>
+    <section class="card" role="dialog" aria-modal="true" aria-labelledby="elName">
+      <button type="button" class="close" data-close aria-label="إغلاق"><span data-i="x"></span></button>
+      <div class="bohr-wrap"><svg id="bohr" viewBox="-300 -300 600 600" aria-hidden="true"></svg></div>
+      <div class="facts">
+        <div class="tile-big" id="elTile"></div>
+        <h2 id="elName"></h2>
+        <p class="en" id="elEn"></p>
+        <dl id="elFacts"></dl>
+        <div class="steps">
+          <button type="button" class="pill" id="prevEl" aria-label="العنصر السابق"><span data-i="next"></span>السابق</button>
+          <button type="button" class="pill" id="nextEl" aria-label="العنصر التالي">التالي<span data-i="prev"></span></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="elements.js"></script>
+  <script src="periodic.js"></script>
+</body>
+</html>
