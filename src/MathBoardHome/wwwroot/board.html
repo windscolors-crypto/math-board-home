@@ -12,6 +12,11 @@
     <canvas id="ink"></canvas>
     <canvas id="live"></canvas>
     <div class="tools-layer" id="toolsLayer"></div>
+    <div class="type-bar" id="typeBar" hidden>
+      <input type="text" id="typeInput" dir="auto" placeholder="اكتبي هنا بلوحة المفاتيح…" autocomplete="off">
+      <button type="button" id="typeAdd" class="primary">أضيفي إلى اللوح</button>
+      <button type="button" id="typeClose" class="icon-btn" aria-label="إغلاق"><span data-i="x"></span></button>
+    </div>
     <div class="selection" id="selection" hidden>
       <div class="sel-box" id="selBox"><span class="sel-handle" id="selHandle"></span></div>
       <div class="sel-actions" id="selActions">
@@ -64,6 +69,8 @@
     <label class="row">السُّمك <input type="range" id="penSize" min="1" max="24" value="4"></label>
     <div class="swatches" id="penColors"></div>
     <canvas class="preview" id="penPreview" width="300" height="44"></canvas>
+    <label class="check"><input type="checkbox" id="autoText"> حوّلي الكتابة إلى نص تلقائياً</label>
+    <div class="seg auto-lang"><button type="button" data-al="ar">عربي</button><button type="button" data-al="en">English</button></div>
   </div>
 
   <div class="pop" id="pop-eraser" hidden>

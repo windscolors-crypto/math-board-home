@@ -436,3 +436,11 @@ mark.dc-double { color: #E03131; } mark.dc-silent { color: #7B3FD1; } mark.dc-so
 .fpanel { max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
 .fpanel .fp-body { overflow: auto; }
 .dict-panel:not(.in-class) .dc-words { min-height: calc(var(--u) * 13); }
+
+/* ------------------------------------------------------------ typing on the board, automatic text */
+.type-bar { position: absolute; top: calc(var(--u) * 1.4); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: calc(var(--u) * .8); align-items: center; width: min(92%, calc(var(--u) * 80)); padding: calc(var(--u) * 1); border-radius: calc(var(--u) * 2); background: var(--panel); box-shadow: 0 calc(var(--u) * .6) calc(var(--u) * 3) rgba(23, 50, 74, .22); }
+.type-bar input { flex: 1; min-width: 0; height: calc(var(--u) * 6); padding: 0 calc(var(--u) * 1.4); border: 2px solid var(--active); border-radius: calc(var(--u) * 1.2); font: 600 calc(var(--u) * 2.6) "Segoe UI", Tahoma, Arial, sans-serif; color: var(--ink); }
+.type-bar .primary { height: calc(var(--u) * 6); padding: 0 calc(var(--u) * 2.2); border: 0; border-radius: 999px; background: var(--active); color: #fff; font-weight: 500; font-size: calc(var(--u) * 1.9); white-space: nowrap; }
+.auto-lang button { height: calc(var(--u) * 3.8); }
+.tb.auto::after { content: "نص"; position: absolute; top: calc(var(--u) * .2); inset-inline-end: calc(var(--u) * .2); padding: 0 calc(var(--u) * .5); border-radius: 999px; background: #F08A24; color: #fff; font-size: calc(var(--u) * 1.1); line-height: 1.6; }
+.tb { position: relative; }

@@ -685,7 +685,35 @@
     $("undo").disabled = !hist().undo.length;
     $("redo").disabled = !hist().redo.length;
   }
-  $("kbd").addEventListener("click", () => send({ cmd: "keyboard" }));
+  $("kbd").addEventListener("click", () => {
+    const bar = $("typeBar");
+    if (!bar.hidden && document.activeElement === $("typeInput")) { send({ cmd: "keyboard" }); return; }
+    bar.hidden = false;
+    $("typeInput").focus();
+    send({ cmd: "keyboardShow" });
+  });
+  function addTypedText() {
+    const input = $("typeInput"), text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    const en = isEnglish(text);
+    const pic = textPicture(text, state.penColor === "#FFFFFF" && !isDark(page().bg) ? "#111111" : state.penColor, 90, en);
+    const k = Math.min(1, (W * .9) / pic.w);
+    const w = pic.w * k, h = pic.h * k;
+    // each new line goes under the previous one
+    const prev = lastTyped && page().objects.find((x) => x.id === lastTyped);
+    const y = prev && prev.y + prev.h + 12 + h < H ? prev.y + prev.h + 12 : clamp(H * .18, 0, H - h);
+    const o = { t: "image", id: uid(), src: pic.src, x: prev ? clamp(prev.x + prev.w - w, 0, W - w) : (W - w) / 2, y, w, h };
+    lastTyped = o.id;
+    addObjects([o]);
+    setTool("select");
+    select([o.id]);
+    input.value = "";
+    input.focus();
+  }
+  let lastTyped = null;
+  $("typeAdd").addEventListener("click", addTypedText);
+  $("typeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addTypedText(); } });
+  $("typeClose").addEventListener("click", () => { $("typeBar").hidden = true; $("typeInput").blur(); send({ cmd: "keyboard" }); });
   $("home").addEventListener("click", goHome);
   async function goHome() {
     dirty = true;
@@ -903,6 +931,7 @@
 
   // ---------------------------------------------------------------- pen (snaps to a ruler or set-square edge)
   function startPen(e, x, y) {
+    clearTimeout(autoTimer); // still writing: wait until the teacher stops
     const w = strokeWidth(state.penKind, state.penSize);
     const edge = nearestEdge(x, y, 34 + w / 2);
     const o = { t: "stroke", id: uid(), k: state.penKind, c: state.penColor, w, p: [] };
@@ -926,7 +955,7 @@
           clearLive();
           drawStroke(ctxLive, o);
         },
-        end() { clearLive(); addObjects([o]); },
+        end() { clearLive(); addObjects([o]); queueAutoText(o); },
       };
     }
     clearLive();
@@ -2000,6 +2029,7 @@
     };
     const run = async () => {
       p.body.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === hwLang));
+      document.querySelectorAll("[data-al]").forEach((x) => x.classList.toggle("on", x.dataset.al === hwLang));
       input.dir = hwLang === "en" ? "ltr" : "rtl";
       msg.textContent = "جارٍ قراءة الخط…";
       alts.textContent = "";
@@ -2049,6 +2079,66 @@
     p.place();
   }
   $("toText").addEventListener("click", openHandwriting);
+
+  // automatic: with the option on, what the pen writes turns into text once the teacher pauses
+  const AUTO_KEY = "mbh.autoText";
+  let autoText = (() => { try { return localStorage.getItem(AUTO_KEY) === "1"; } catch { return false; } })();
+  let autoTimer = null, autoPending = [], autoBusy = false, autoWarned = false;
+  function setAutoText(on) {
+    autoText = on;
+    try { localStorage.setItem(AUTO_KEY, on ? "1" : "0"); } catch { /* fine */ }
+    $("autoText").checked = on;
+    document.querySelector('[data-tool="pen"]').classList.toggle("auto", on);
+    autoPending = [];
+    clearTimeout(autoTimer);
+  }
+  function queueAutoText(o) {
+    if (!autoText || !host) return;
+    autoPending.push(o.id);
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(runAutoText, 1600);
+  }
+  async function runAutoText() {
+    if (autoBusy) { autoTimer = setTimeout(runAutoText, 500); return; }
+    const pg = page();
+    const ids = new Set(autoPending);
+    autoPending = [];
+    const strokes = pg.objects.filter((o) => ids.has(o.id) && o.t === "stroke");
+    if (!strokes.length) return;
+    autoBusy = true;
+    const data = strokes.map((o) => o.p.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ")).join(";");
+    const r = await rpc("recognize", { strokes: data, lang: hwLang });
+    autoBusy = false;
+    if (!(r.ok && r.words && r.words.length)) {
+      if (r.error === "no-recognizer" && !autoWarned) {
+        autoWarned = true;
+        toast(hwLang === "ar" ? "التعرّف على الخط العربي لم يُثبَّت بعد على هذا الجهاز، فبقيت الكتابة كما هي." : "التعرّف على الخط الإنجليزي غير موجود على هذا الجهاز.", 5000);
+      }
+      return;
+    }
+    if (page() !== pg) return; // the teacher moved to another page meanwhile
+    const still = pg.objects.filter((o) => ids.has(o.id));
+    if (!still.length) return; // erased meanwhile
+    const text = r.words.map((w) => w[0]).join(" ");
+    const box = unionBox(still);
+    const pic = textPicture(text, still[0].c, Math.min(box.h, 220), hwLang === "en");
+    const k = Math.min(1, (W * .9) / pic.w);
+    const w = pic.w * k, h = pic.h * k;
+    const o = { t: "image", id: uid(), src: pic.src, x: clamp(box.x + box.w / 2 - w / 2, 0, Math.max(0, W - w)), y: clamp(box.y + box.h / 2 - h / 2, 0, Math.max(0, H - h)), w, h };
+    const before = pg.objects;
+    pg.objects = before.filter((x) => !ids.has(x.id)).concat([o]);
+    commit(before);
+    renderInk();
+    positionSelection();
+  }
+  $("autoText").addEventListener("change", (e) => setAutoText(e.target.checked));
+  document.querySelectorAll("[data-al]").forEach((b) => b.addEventListener("click", () => {
+    hwLang = b.dataset.al;
+    try { localStorage.setItem(HW_KEY, hwLang); } catch { /* fine */ }
+    document.querySelectorAll("[data-al]").forEach((x) => x.classList.toggle("on", x.dataset.al === hwLang));
+  }));
+  document.querySelectorAll("[data-al]").forEach((x) => x.classList.toggle("on", x.dataset.al === hwLang));
+  setAutoText(autoText);
 
   // ================================================================ split screen (each part has its own pen)
   function startSplit(n) {
