@@ -99,6 +99,16 @@
       "url": "https://wordwall.net/ar"
     },
     {
+      "id": "sims",
+      "name": "محاكاة العلوم",
+      "icon": "atom",
+      "color": "#0E7490",
+      "type": "page",
+      "url": "sims.html",
+      "since": 11,
+      "keywords": ["فيزياء", "كيمياء", "علوم", "PhET"]
+    },
+    {
       "id": "whatsapp",
       "name": "واتساب ويب",
       "icon": "chat",

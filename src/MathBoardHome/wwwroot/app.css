@@ -171,9 +171,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .grid {
   align-self: center;
   display: grid;
-  /* six columns of icons beside the board icon: twelve buttons in two rows */
-  width: min(100%, calc(var(--u) * 104));
-  grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(6, minmax(0, 1fr));
+  /* seven columns of icons beside the board icon: up to fourteen buttons in two rows */
+  width: min(100%, calc(var(--u) * 112));
+  grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(7, minmax(0, 1fr));
   grid-auto-rows: auto;
   column-gap: calc(var(--u) * 1);
   row-gap: calc(var(--u) * .6);
@@ -487,7 +487,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .clock-time { font-size: calc(var(--u) * 5.8); }
   .search { margin-top: calc(var(--u) * 1.4); }
   .grid { row-gap: calc(var(--u) * .3); }
-  .grid { width: 100%; grid-template-columns: calc(var(--ic-hero) + var(--u) * 4) repeat(4, minmax(0, 1fr)); }
+  .grid { width: 100%; grid-template-columns: calc(var(--ic-hero) + var(--u) * 3) repeat(5, minmax(0, 1fr)); }
   .app.hero { grid-row: span 3; }
 }
 /* portrait screens */
