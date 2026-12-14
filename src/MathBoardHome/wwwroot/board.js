@@ -62,6 +62,10 @@
     open: P('<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>'),
     save: P('<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>'),
     grid: P('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'),
+    timer: P('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),
+    poll: P('<path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="7" width="3" height="11"/><rect x="17" y="10" width="3" height="8"/>'),
+    minus: P('<path d="M5 12h14"/>'),
+    x: P('<path d="M18 6 6 18M6 6l12 12"/>'),
   };
   const paintIcons = (root = document) =>
     root.querySelectorAll("[data-i]").forEach((el) => { if (!el.firstChild) el.innerHTML = ICONS[el.dataset.i] || ""; });
@@ -602,6 +606,8 @@
     closePop();
     const kind = b.dataset.box;
     if (kind === "image") openImages();
+    else if (kind === "timer") openTimer();
+    else if (kind === "poll") openPoll();
     else addTool(kind);
   }));
 
@@ -1410,6 +1416,206 @@
     t.edges = () => [];
   }
 
+  // ================================================================ floating panels (timer, poll)
+  /** A panel on top of the board that can be dragged by its title bar and closed. */
+  function floatingPanel(title, cls) {
+    const el = document.createElement("section");
+    el.className = "fpanel " + cls;
+    el.innerHTML = '<header class="fp-head"><b></b><button type="button" class="fp-x" aria-label="إغلاق"><span data-i="x"></span></button></header><div class="fp-body"></div>';
+    el.querySelector("b").textContent = title;
+    paintIcons(el);
+    document.body.appendChild(el);
+    const head = el.querySelector(".fp-head");
+    let drag = null;
+    head.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      head.setPointerCapture(e.pointerId);
+      const b = el.getBoundingClientRect();
+      drag = { id: e.pointerId, dx: e.clientX - b.left, dy: e.clientY - b.top };
+    });
+    head.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      el.style.left = clamp(e.clientX - drag.dx, 0, window.innerWidth - 80) + "px";
+      el.style.top = clamp(e.clientY - drag.dy, 0, window.innerHeight - 60) + "px";
+    });
+    const stop = () => { drag = null; };
+    head.addEventListener("pointerup", stop);
+    head.addEventListener("pointercancel", stop);
+    const panel = {
+      el, body: el.querySelector(".fp-body"), onClose: null,
+      /** Centre above the toolbar once the content is in. */
+      place() {
+        const r = el.getBoundingClientRect();
+        const room = window.innerHeight - $("stage").getBoundingClientRect().top - (window.innerHeight - $("stage").getBoundingClientRect().bottom);
+        el.style.left = Math.max(12, (window.innerWidth - r.width) / 2) + "px";
+        el.style.top = Math.max(12, (room - r.height) / 2) + "px";
+      },
+    };
+    el.querySelector(".fp-x").addEventListener("click", () => { if (panel.onClose) panel.onClose(); el.remove(); });
+    return panel;
+  }
+  const fmtTime = (sec) => {
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return arabicDigits(String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0"));
+  };
+
+  // ---------------------------------------------------------------- timer (countdown or stopwatch)
+  let audioCtx = null;
+  function beep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      [0, .35, .7].forEach((t) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(.0001, audioCtx.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(.3, audioCtx.currentTime + t + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + t + .28);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(audioCtx.currentTime + t);
+        o.stop(audioCtx.currentTime + t + .3);
+      });
+    } catch { /* no sound available */ }
+  }
+  function openTimer() {
+    const p = floatingPanel("مؤقت", "timer-panel");
+    p.body.innerHTML = `
+      <div class="seg tm-mode"><button type="button" data-mode="down" class="on">عدّ تنازلي</button><button type="button" data-mode="up">ساعة إيقاف</button></div>
+      <div class="tm-face"><button type="button" class="tm-adj" data-adj="-60" aria-label="دقيقة أقل"><span data-i="minus"></span></button><output class="tm-time">٠٥:٠٠</output><button type="button" class="tm-adj" data-adj="60" aria-label="دقيقة أكثر"><span data-i="plus"></span></button></div>
+      <div class="tm-presets"><button type="button" data-set="60">١ د</button><button type="button" data-set="180">٣ د</button><button type="button" data-set="300">٥ د</button><button type="button" data-set="600">١٠ د</button><button type="button" data-set="900">١٥ د</button></div>
+      <div class="tm-actions"><button type="button" class="tm-go">ابدئي</button><button type="button" class="tm-reset">من جديد</button></div>`;
+    paintIcons(p.body);
+    const out = p.body.querySelector(".tm-time"), go = p.body.querySelector(".tm-go");
+    let mode = "down", total = 300, left = 300, elapsed = 0, ticking = null, lastTick = 0;
+    const show = () => {
+      out.textContent = fmtTime(mode === "down" ? Math.ceil(left) : Math.floor(elapsed));
+      p.el.classList.toggle("ending", mode === "down" && ticking && left <= 10);
+    };
+    const stopTick = () => { clearInterval(ticking); ticking = null; go.textContent = "ابدئي"; show(); };
+    const tick = () => {
+      const now = performance.now(), dt = (now - lastTick) / 1000;
+      lastTick = now;
+      if (mode === "down") {
+        left = Math.max(0, left - dt);
+        if (left <= 0) { stopTick(); p.el.classList.add("done"); beep(); out.textContent = "انتهى الوقت"; return; }
+      } else elapsed += dt;
+      show();
+    };
+    go.addEventListener("click", () => {
+      p.el.classList.remove("done");
+      if (ticking) { stopTick(); go.textContent = "تابعي"; return; }
+      if (mode === "down" && left <= 0) left = total;
+      lastTick = performance.now();
+      ticking = setInterval(tick, 200);
+      go.textContent = "إيقاف مؤقت";
+    });
+    p.body.querySelector(".tm-reset").addEventListener("click", () => { stopTick(); p.el.classList.remove("done"); left = total; elapsed = 0; show(); });
+    p.body.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", () => {
+      stopTick(); p.el.classList.remove("done"); total = left = +b.dataset.set; show();
+    }));
+    p.body.querySelectorAll("[data-adj]").forEach((b) => b.addEventListener("click", () => {
+      if (mode !== "down") return;
+      total = clamp(total + +b.dataset.adj, 60, 99 * 60);
+      left = clamp(left + +b.dataset.adj, 0, 99 * 60);
+      p.el.classList.remove("done");
+      show();
+    }));
+    p.body.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+      stopTick();
+      mode = b.dataset.mode;
+      p.body.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("on", x === b));
+      p.el.classList.toggle("stopwatch", mode === "up");
+      p.el.classList.remove("done");
+      left = total; elapsed = 0;
+      show();
+    }));
+    p.onClose = () => clearInterval(ticking);
+    show();
+    p.place();
+  }
+
+  // ---------------------------------------------------------------- classroom poll (count raised hands)
+  const POLL_COLORS = ["#1F5FD6", "#E03131", "#2E9E4F", "#F08A24", "#7B3FD1", "#16A3B8"];
+  function openPoll() {
+    const p = floatingPanel("تصويت", "poll-panel");
+    const options = [{ name: "أ", n: 0 }, { name: "ب", n: 0 }, { name: "ج", n: 0 }, { name: "د", n: 0 }];
+    let question = "";
+    p.body.innerHTML = `
+      <div class="field-row"><input type="text" class="pl-q" placeholder="السؤال (اختياري)"><button type="button" class="icon-btn" data-kbd2 aria-label="لوحة المفاتيح"><span data-i="keyboard"></span></button></div>
+      <div class="pl-rows"></div>
+      <div class="pl-actions"><button type="button" class="pl-add">+ خيار</button><button type="button" class="pl-zero">تصفير</button><button type="button" class="pl-insert primary">أدرجي النتيجة في اللوح</button></div>`;
+    paintIcons(p.body);
+    const q = p.body.querySelector(".pl-q");
+    q.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
+    q.addEventListener("input", () => { question = q.value; });
+    p.body.querySelector("[data-kbd2]").addEventListener("click", () => { if (document.activeElement !== q) q.focus(); else send({ cmd: "keyboard" }); });
+    const rows = p.body.querySelector(".pl-rows");
+    const render = () => {
+      const total = options.reduce((a, o) => a + o.n, 0);
+      rows.textContent = "";
+      options.forEach((o, i) => {
+        const row = document.createElement("div");
+        row.className = "pl-row";
+        row.style.setProperty("--c", POLL_COLORS[i % POLL_COLORS.length]);
+        const pct = total ? Math.round((o.n / total) * 100) : 0;
+        row.innerHTML = `<input type="text" class="pl-name"><div class="pl-bar"><i style="width:${pct}%"></i><span></span></div><button type="button" class="pl-minus" aria-label="صوت أقل"><span data-i="minus"></span></button><button type="button" class="pl-plus">+1</button>`;
+        const name = row.querySelector(".pl-name");
+        name.value = o.name;
+        name.addEventListener("focus", () => send({ cmd: "keyboardShow" }));
+        name.addEventListener("input", () => { o.name = name.value; });
+        row.querySelector(".pl-bar span").textContent = `${arabicDigits(o.n)}  (${arabicDigits(pct)}٪)`;
+        row.querySelector(".pl-plus").addEventListener("click", () => { o.n++; render(); });
+        row.querySelector(".pl-minus").addEventListener("click", () => { o.n = Math.max(0, o.n - 1); render(); });
+        rows.appendChild(row);
+      });
+      paintIcons(rows);
+      p.body.querySelector(".pl-add").disabled = options.length >= 6;
+    };
+    p.body.querySelector(".pl-add").addEventListener("click", () => {
+      if (options.length >= 6) return;
+      options.push({ name: "أبجدهوز"[options.length] || String(options.length + 1), n: 0 });
+      render();
+    });
+    p.body.querySelector(".pl-zero").addEventListener("click", () => { options.forEach((o) => (o.n = 0)); render(); });
+    p.body.querySelector(".pl-insert").addEventListener("click", () => {
+      insertImage(pollChart(question, options));
+      p.el.remove();
+    });
+    render();
+    p.place();
+  }
+  /** Draws the poll result as a bar chart picture to place on the board. */
+  function pollChart(question, options) {
+    const w = 760, rowH = 64, top = question ? 90 : 34, h = top + options.length * rowH + 30;
+    const c = document.createElement("canvas");
+    c.width = w * 2; c.height = h * 2;
+    const x = c.getContext("2d");
+    x.scale(2, 2);
+    x.direction = "rtl";
+    x.fillStyle = "#fff"; x.fillRect(0, 0, w, h);
+    x.strokeStyle = "#DDE4EA"; x.lineWidth = 2; x.strokeRect(1, 1, w - 2, h - 2);
+    const total = options.reduce((a, o) => a + o.n, 0);
+    const max = Math.max(1, ...options.map((o) => o.n));
+    x.fillStyle = "#17324A";
+    x.textAlign = "right";
+    x.textBaseline = "middle";
+    if (question) { x.font = "500 30px Readex Pro, sans-serif"; x.fillText(question, w - 24, 48); }
+    options.forEach((o, i) => {
+      const y = top + i * rowH;
+      x.font = "500 24px Readex Pro, sans-serif";
+      x.fillStyle = "#17324A";
+      x.fillText(o.name, w - 24, y + rowH / 2);
+      const barRight = w - 190, barMax = barRight - 150;
+      const bw = (o.n / max) * barMax;
+      x.fillStyle = POLL_COLORS[i % POLL_COLORS.length];
+      x.fillRect(barRight - bw, y + 14, bw, rowH - 28);
+      x.fillStyle = "#17324A";
+      x.font = "500 22px Readex Pro, sans-serif";
+      const pct = total ? Math.round((o.n / total) * 100) : 0;
+      x.fillText(`${arabicDigits(o.n)} (${arabicDigits(pct)}٪)`, barRight - bw - 12, y + rowH / 2);
+    });
+    return c.toDataURL("image/png");
+  }
+
   // ================================================================ split screen (each part has its own pen)
   function startSplit(n) {
     const box = $("split");
@@ -1533,5 +1739,5 @@
   })();
 
   // test hooks for the design preview
-  window.__board = { state, get doc() { return doc; }, addTool, loadDoc, setTool, startSplit, select, insertImage };
+  window.__board = { state, get doc() { return doc; }, addTool, loadDoc, setTool, startSplit, select, insertImage, openTimer, openPoll };
 })();
