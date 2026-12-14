@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { OrbitControls } from "./lib/three/OrbitControls.js";
 import { GLTFLoader } from "./lib/three/GLTFLoader.js";
 import { DRACOLoader } from "./lib/three/DRACOLoader.js";
+import { mergeGeometries } from "./lib/three/BufferGeometryUtils.js";
+import { ANATOMY, BODY_SYSTEMS, nameFor } from "./anatomy.js";
 
 // ================================================================ icons
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -13,6 +15,7 @@ const ICONS = {
   minus: P('<path d="M5 12h14"/>'),
   reset: P('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   spin: P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+  cut: P('<path d="M4 20 20 4"/><path d="M14 4h6v6"/><circle cx="7" cy="7" r="3"/>'),
   tag: P('<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
 };
 document.querySelectorAll("[data-i]").forEach((el) => { el.innerHTML = ICONS[el.dataset.i] || ""; });
@@ -20,11 +23,44 @@ const $ = (id) => document.getElementById(id);
 
 // ================================================================ catalogue
 const SI = "Smithsonian Open Access (CC0)";
+const HRA = "NIH 3D / HuBMAP Human Reference Atlas (CC BY 4.0)";
+const BODY_LESSON = "الثامن، العلوم: جسم الإنسان وصحته";
 const MODELS = [
   { group: "الخلية", id: "animal-cell", name: "الخلية الحيوانية", color: "#F28B66", lesson: "التاسع، علوم حياتية: الأنسجة الحيوانية",
     desc: "مقطع في خلية حيوانية: الغشاء البلازمي شفاف لتظهر العضيات في الداخل.", build: animalCell },
   { group: "الخلية", id: "plant-cell", name: "الخلية النباتية", color: "#8BC34A", lesson: "التاسع، علوم حياتية: الأنسجة النباتية",
     desc: "تتميز عن الخلية الحيوانية بالجدار الخلوي والبلاستيدات الخضراء والفجوة العصارية الكبيرة.", build: plantCell },
+  { group: "جسم الإنسان", id: "body", name: "أجهزة جسم الإنسان", color: "#E57373", lesson: BODY_LESSON,
+    desc: "أعضاء جسم الإنسان في أماكنها الحقيقية. أظهري أو أخفي كل جهاز من الأزرار، والمسي أي عضو لتعرفي اسمه.",
+    file: "body/body.glb", credit: HRA, anatomy: "BODY", merge: true, systems: true,
+    labels: ["الدماغ", "القلب", "الرئتان", "الكبد", "الأمعاء الدقيقة", "الأمعاء الغليظة", "الكليتان", "المثانة", "الطحال", "العمود الفقري (الفقرات)", "عظام الحوض", "الحبل الشوكي"] },
+  { group: "جسم الإنسان", id: "brain", name: "الدماغ", color: "#F0A08C", lesson: "الثامن، العلوم: الضبط والتنظيم",
+    desc: "فصوص المخ والمخيخ وجذع الدماغ. شغّلي «مقطع» لترَي المهاد والبطينات وما في الداخل.",
+    file: "body/brain.glb", credit: HRA, anatomy: "BRAIN", merge: true, view: [1, .25, .3],
+    labels: ["الفص الجبهي", "الفص الجداري", "الفص الصدغي", "الفص القفوي", "المخيخ", "القنطرة (الجسر)", "النخاع المستطيل", "الجسم الثفني", "المهاد"] },
+  { group: "جسم الإنسان", id: "eye", name: "العين", color: "#3D7FB8", lesson: "الثامن، العلوم: الضبط والتنظيم (أعضاء الحس)",
+    desc: "العين اليمنى مكبّرة، مع العصب البصري والعضلات التي تحرّكها. شغّلي «مقطع» لترَي العدسة والشبكية.",
+    file: "body/eye.glb", credit: HRA, anatomy: "EYE", view: [-.7, .3, 1],
+    labels: ["القرنية", "القزحية", "البؤبؤ (الحدقة)", "العدسة", "الشبكية", "الصلبة", "المشيمية", "العصب البصري", "العضلة المستقيمة العلوية"] },
+  { group: "جسم الإنسان", id: "heart", name: "القلب والأوعية الكبيرة", color: "#C8443E", lesson: BODY_LESSON + " (الجهاز الدوري)",
+    desc: "حجرات القلب الأربع وصماماته والشرايين التاجية. الأحمر شرايين والأزرق أوردة. شغّلي «مقطع» لترَي الحجرات من الداخل.",
+    file: "body/heart.glb", credit: HRA, anatomy: "HEART", fit: 1.45,
+    labels: ["الأذين الأيمن", "الأذين الأيسر", "البطين الأيمن", "البطين الأيسر", "قوس الأبهر", "الوريد الأجوف العلوي", "الوريد الأجوف السفلي", "الجذع الرئوي (الشريان الرئوي)", "الأوردة الرئوية", "الشرايين التاجية"] },
+  { group: "جسم الإنسان", id: "respiratory", name: "الجهاز التنفسي", color: "#F0A7A7", lesson: BODY_LESSON + " (الجهاز التنفسي)",
+    desc: "الحنجرة والقصبة الهوائية وتفرّعاتها، والرئتان بفصوصهما: ثلاثة في اليمنى واثنان في اليسرى.",
+    file: "body/respiratory.glb", credit: HRA, anatomy: "RESPIRATORY",
+    labels: ["الغضروف الدرقي (تفاحة آدم)", "القصبة الهوائية", "القصبة الرئيسية اليمنى", "القصبة الرئيسية اليسرى", "الفص العلوي للرئة اليمنى", "الفص الأوسط للرئة اليمنى", "الفص السفلي للرئة اليمنى", "الفص العلوي للرئة اليسرى", "الفص السفلي للرئة اليسرى"] },
+  { group: "جسم الإنسان", id: "digestive", name: "الكبد والبنكرياس والأمعاء", color: "#D98A6C", lesson: BODY_LESSON + " (الجهاز الهضمي)",
+    desc: "الكبد والمرارة والبنكرياس والأمعاء الدقيقة والغليظة. ملاحظة: المريء والمعدة غير موجودين في هذا المجسّم.",
+    file: "body/digestive.glb", credit: HRA, anatomy: "DIGESTIVE",
+    labels: ["الكبد", "المرارة (الحويصلة الصفراوية)", "البنكرياس", "الاثنا عشر", "الصائم", "اللفائفي", "القولون الصاعد", "القولون المستعرض", "القولون النازل", "الزائدة الدودية", "المستقيم"] },
+  { group: "جسم الإنسان", id: "urinary", name: "الجهاز البولي", color: "#E3B04B", lesson: BODY_LESSON + " (الجهاز البولي)",
+    desc: "الكليتان والحالبان والمثانة. شغّلي «مقطع» لترَي داخل الكلية: القشرة والأهرام الكلوية والحوض الكلوي.",
+    file: "body/urinary.glb", credit: HRA, anatomy: "URINARY",
+    labels: ["القشرة", "الهرم الكلوي (النخاع)", "الحوض الكلوي", "الحالب", "المثانة", "الإحليل (مجرى البول)", "الشريان الكلوي", "الوريد الكلوي"] },
+  { group: "جسم الإنسان", id: "skeleton", name: "الهيكل العظمي", color: "#EEE6D2", lesson: BODY_LESSON + " (الجهاز الهيكلي)",
+    desc: "الهيكل العظمي الكامل للإنسان: الجمجمة والعمود الفقري والقفص الصدري والأطراف.",
+    file: "body/skeleton.glb", credit: "NIH 3D (CC BY 4.0)", bone: true },
   { group: "النبات", id: "flower", name: "تركيب الزهرة", color: "#E8A0B4", lesson: "العاشر، علوم حياتية: النباتات الوعائية البذرية",
     desc: "الأجزاء الذكرية (الأسدية) والأنثوية (الكربلة) حول التخت. أزيلت بتلتان ليظهر الداخل.", build: flower },
   { group: "النبات", id: "fern", name: "جذع سرخس شجري", color: "#4CAF50", lesson: "العاشر، علوم حياتية: النباتات الوعائية اللابذرية",
@@ -92,13 +128,16 @@ function clear() {
     root.traverse((o) => { o.geometry?.dispose?.(); if (o.material) [].concat(o.material).forEach((m) => m.dispose?.()); });
   }
   root = null;
-  labels.forEach((l) => l.el.remove());
+  labels.forEach((l) => { l.el.remove(); l.line?.remove(); });
   labels = [];
   tickers = [];
+  pickable = [];
+  picked = null;
+  $("pick").hidden = true;
 }
 
 /** Frames the model: centred at the origin, camera far enough to see it whole. */
-function frame(obj, distanceFactor = 1.6) {
+function frame(obj, distanceFactor = 1.6, view = null) {
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
@@ -108,7 +147,7 @@ function frame(obj, distanceFactor = 1.6) {
   camera.near = dist / 100;
   camera.far = dist * 100;
   camera.updateProjectionMatrix();
-  home.position = new THREE.Vector3(0, radius * .35, dist);
+  home.position = view ? new THREE.Vector3(...view).setLength(dist) : new THREE.Vector3(0, radius * .35, dist);
   home.dist = dist;
   camera.position.copy(home.position);
   controls.target.set(0, 0, 0);
@@ -128,7 +167,66 @@ function addLabel(text, obj, offset = new THREE.Vector3()) {
 }
 
 const tmp = new THREE.Vector3();
+const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+lines.setAttribute("class", "lines");
+$("labels").appendChild(lines);
+
+/* Body models have many parts close together, so their names stand in two columns
+   beside the model, each joined to its part by a thin line. */
+function placeCallouts() {
+  const r = canvas.getBoundingClientRect();
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  // the model's outline on screen
+  const box = new THREE.Box3().setFromObject(root);
+  let minX = Infinity, maxX = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    tmp.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+    const x = (tmp.x * .5 + .5) * r.width;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+  }
+  const cx = (minX + maxX) / 2;
+  const gap = r.width * .03;
+  const sysW = $("systems").hidden ? 0 : $("systems").getBoundingClientRect().width + r.width * .02;
+  const cols = { left: [], right: [] };
+  const bottom = $("controls").getBoundingClientRect().top - r.top - 10;
+  for (const l of labels) {
+    const visible = showNames && !l.hiddenBySystem;
+    l.obj.getWorldPosition(tmp);
+    const behind = tmp.clone().sub(camera.position).dot(camDir) < 0;
+    tmp.project(camera);
+    l.px = (tmp.x * .5 + .5) * r.width; l.py = (-tmp.y * .5 + .5) * r.height;
+    l.el.classList.add("callout");
+    if (!visible || behind) { l.el.style.display = "none"; l.line?.setAttribute("visibility", "hidden"); continue; }
+    l.el.style.display = "";
+    (l.px < cx ? cols.left : cols.right).push(l);
+  }
+  const widest = (list) => list.reduce((w, l) => Math.max(w, l.el.offsetWidth), 0);
+  const leftX = Math.max(sysW + widest(cols.left) + 12, Math.min(minX - gap, cx - r.width * .12));
+  const rightX = Math.min(r.width - widest(cols.right) - 12, Math.max(maxX + gap, cx + r.width * .12));
+  for (const [side, list] of Object.entries(cols)) {
+    list.sort((a, b) => a.py - b.py);
+    const h = (list[0]?.el.offsetHeight || 30) + 6;
+    let y = h / 2;
+    for (const l of list) { l.y = Math.max(l.py, y); y = l.y + h; }
+    // pull the column back up if it ran past the bottom
+    let next = bottom - h / 2 + h;
+    for (let i = list.length - 1; i >= 0; i--) { list[i].y = Math.min(list[i].y, next - h); next = list[i].y; }
+    for (const l of list) {
+      const x = side === "left" ? leftX : rightX;
+      l.el.style.transform = `translate(${x}px, ${l.y}px) translate(${side === "left" ? "-100%" : "0"}, -50%)`;
+      if (!l.line) { l.line = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); lines.appendChild(l.line); }
+      const ex = side === "left" ? x + 4 : x - 4;
+      l.line.setAttribute("points", `${ex},${l.y} ${ex + (side === "left" ? 14 : -14)},${l.y} ${l.px},${l.py}`);
+      l.line.setAttribute("visibility", "visible");
+      l.el.classList.remove("behind");
+    }
+  }
+  lines.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
+}
+
 function placeLabels() {
+  if (currentModel?.anatomy && root) return placeCallouts();
   const r = canvas.getBoundingClientRect();
   const camDir = new THREE.Vector3();
   camera.getWorldDirection(camDir);
@@ -139,7 +237,7 @@ function placeLabels() {
     tmp.project(camera);
     const x = (tmp.x * .5 + .5) * r.width, y = (-tmp.y * .5 + .5) * r.height;
     l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, calc(-100% - 10px))`;
-    l.el.style.display = behind || !showNames ? "none" : "";
+    l.el.style.display = behind || !showNames || l.hiddenBySystem ? "none" : "";
     // dim labels whose part is on the far side of the model
     const depthSide = l.obj.getWorldPosition(new THREE.Vector3()).sub(controls.target).dot(camera.position.clone().sub(controls.target).normalize());
     l.el.classList.toggle("behind", depthSide < -0.05 * home.dist);
@@ -152,6 +250,7 @@ renderer.setAnimationLoop(() => {
   last = now;
   tickers.forEach((t) => t(dt));
   if (autoSpin && root) root.rotation.y += dt * .35;
+  if (cutOn) { camera.getWorldDirection(clipPlane.normal); clipPlane.constant = -clipPlane.normal.dot(controls.target); }
   controls.update();
   renderer.render(scene, camera);
   placeLabels();
@@ -368,17 +467,177 @@ function solarSystem() {
   return g;
 }
 
+// ================================================================ human-body models
+let pickable = [];         // meshes the teacher can touch to see their names
+let picked = null;
+let systemsState = {};
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+let cutOn = false;
+
+/** Turns a loaded anatomy scene into coloured, touchable parts with Arabic names. */
+function prepareAnatomy(scene3d, m) {
+  const rules = ANATOMY[m.anatomy];
+  scene3d.updateMatrixWorld(true);
+  const parts = new Map();   // Arabic name -> { info, geos, meshes }
+  scene3d.traverse((o) => {
+    if (!o.isMesh) return;
+    const info = nameFor(rules, o, scene3d) || { ar: "", color: "#CCCCCC" };
+    if (info.hide) { o.visible = false; return; }
+    const geo = o.geometry;
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    let entry = parts.get(info.ar);
+    if (!entry) parts.set(info.ar, entry = { info, geos: [], meshes: [] });
+    entry.meshes.push(o);
+    if (m.merge) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", geo.attributes.position);
+      g.setAttribute("normal", geo.attributes.normal);
+      if (geo.index) g.setIndex(geo.index);
+      g.applyMatrix4(o.matrixWorld);
+      entry.geos.push(g.index ? g : g);
+    }
+  });
+
+  const out = new THREE.Group();
+  const makeMat = (info) => {
+    const skin = info.system === "skin";
+    return new THREE.MeshStandardMaterial({
+      color: info.color, roughness: .55, metalness: 0, side: THREE.DoubleSide,
+      transparent: skin || info.opacity < 1, opacity: skin ? .14 : info.opacity ?? 1, depthWrite: !(skin || info.opacity < 1), clippingPlanes: [clipPlane], clipShadows: false,
+    });
+  };
+  for (const [ar, entry] of parts) {
+    if (m.merge) {
+      const indexed = entry.geos.filter((g) => g.index), plain = entry.geos.filter((g) => !g.index);
+      for (const list of [indexed, plain]) {
+        if (!list.length) continue;
+        const merged = mergeGeometries(list, false);
+        if (!merged) continue;
+        const mesh = new THREE.Mesh(merged, makeMat(entry.info));
+        mesh.userData.part = entry.info;
+        if (entry.info.system === "skin") mesh.renderOrder = 2;
+        out.add(mesh);
+      }
+    } else {
+      for (const o of entry.meshes) {
+        o.material = makeMat(entry.info);
+        o.userData.part = entry.info;
+      }
+    }
+  }
+  if (!m.merge) out.add(scene3d);
+  out.traverse((o) => { if (o.isMesh && o.userData.part && o.userData.part.system !== "skin") pickable.push(o); });
+
+  // labels sit on the middle of each named part
+  const box = new THREE.Box3(), tmpBox = new THREE.Box3();
+  out.updateMatrixWorld(true);
+  for (const text of m.labels || []) {
+    box.makeEmpty();
+    out.traverse((o) => { if (o.isMesh && o.userData.part?.ar === text) { tmpBox.setFromObject(o); box.union(tmpBox); } });
+    if (box.isEmpty()) continue;
+    const c = box.getCenter(new THREE.Vector3());
+    const a = new THREE.Object3D();
+    a.position.copy(c);
+    a.userData.labelFor = text;
+    out.add(a);
+    addLabel(text, a);
+  }
+  return out;
+}
+
+function prepareBones(scene3d) {
+  const bone = new THREE.MeshStandardMaterial({ color: 0xEDE3CC, roughness: .6, metalness: 0, side: THREE.DoubleSide, clippingPlanes: [clipPlane] });
+  scene3d.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    o.material = bone;
+  });
+  return scene3d;
+}
+
+function renderSystems(m) {
+  const bar = $("systems");
+  bar.innerHTML = "";
+  bar.hidden = !m.systems;
+  if (!m.systems) return;
+  systemsState = {};
+  for (const sys of BODY_SYSTEMS) {
+    systemsState[sys.id] = true;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sys on";
+    b.innerHTML = `<i style="--c:${sys.color}"></i><span></span>`;
+    b.querySelector("span").textContent = sys.name;
+    b.addEventListener("click", () => {
+      systemsState[sys.id] = !systemsState[sys.id];
+      b.classList.toggle("on", systemsState[sys.id]);
+      applySystems();
+    });
+    bar.appendChild(b);
+  }
+  applySystems();
+}
+function applySystems() {
+  if (!root) return;
+  const shown = new Set();
+  root.traverse((o) => {
+    const sys = o.userData.part?.system;
+    if (o.isMesh && sys) { o.visible = systemsState[sys] !== false; if (o.visible) shown.add(o.userData.part.ar); }
+  });
+  for (const l of labels) l.hiddenBySystem = !shown.has(l.obj.userData.labelFor);
+  if (picked && !picked.visible) unpick();
+}
+
+function unpick() {
+  if (picked) picked.material.emissive.setHex(0x000000);
+  picked = null;
+  $("pick").hidden = true;
+}
+function pickAt(clientX, clientY) {
+  if (!pickable.length) return;
+  const r = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(pickable.filter((o) => o.visible && (function v(x) { return !x || (x.visible && v(x.parent)); })(o.parent)), false)
+    .filter((h) => !cutOn || clipPlane.distanceToPoint(h.point) >= 0);
+  unpick();
+  if (!hits.length) return;
+  picked = hits[0].object;
+  picked.material.emissive.setHex(0x3a3a3a);
+  const info = picked.userData.part;
+  $("pickName").textContent = info.ar;
+  const sys = BODY_SYSTEMS.find((s) => s.id === info.system);
+  $("pickSys").textContent = sys && currentModel?.systems ? sys.name : "";
+  $("pickDot").style.background = info.color;
+  $("pick").hidden = false;
+}
+let downAt = null;
+canvas.addEventListener("pointerdown", (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+canvas.addEventListener("pointerup", (e) => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  if (moved < 10 && performance.now() - downAt.t < 600) pickAt(e.clientX, e.clientY);
+  downAt = null;
+});
+
 // ================================================================ loading a model
+let currentModel = null;
 let currentId = null;
 async function show(m) {
   if (currentId === m.id) return;
   currentId = m.id;
+  currentModel = m;
   document.querySelectorAll(".item").forEach((b) => b.classList.toggle("on", b.dataset.id === m.id));
   clear();
   $("title").textContent = m.name;
   $("lesson").textContent = m.lesson;
   $("desc").textContent = m.desc;
   $("credit").textContent = m.credit ? "3D: " + m.credit : "";
+  renderSystems(m);
+  document.querySelector(".hint")?.toggleAttribute("hidden", !!m.anatomy);
+  $("cut").hidden = !(m.anatomy || m.bone);
+  setCut(false);
   try {
     if (m.build) {
       root = m.build();
@@ -391,9 +650,11 @@ async function show(m) {
       if (currentId !== m.id) return;
       root = new THREE.Group();
       if (m.rot) gltf.scene.rotation.set(...m.rot);
-      root.add(gltf.scene);
+      if (m.anatomy) root.add(prepareAnatomy(gltf.scene, m));
+      else if (m.bone) root.add(prepareBones(gltf.scene));
+      else root.add(gltf.scene);
       scene.add(root);
-      frame(root);
+      frame(root, m.fit || (m.anatomy || m.bone ? 1.9 : 1.6), m.view);
     }
   } catch (err) {
     $("desc").textContent = "تعذّر تحميل هذا المجسّم.";
@@ -433,6 +694,12 @@ $("zoomIn").addEventListener("click", () => zoom(.8));
 $("zoomOut").addEventListener("click", () => zoom(1.25));
 $("reset").addEventListener("click", () => { camera.position.copy(home.position); controls.target.set(0, 0, 0); if (root) root.rotation.set(0, 0, 0); });
 $("spin").addEventListener("click", () => { autoSpin = !autoSpin; $("spin").classList.toggle("on", autoSpin); });
+function setCut(on) {
+  cutOn = on;
+  renderer.localClippingEnabled = on;
+  $("cut").classList.toggle("on", on);
+}
+$("cut").addEventListener("click", () => setCut(!cutOn));
 $("names").classList.add("on");
 $("names").addEventListener("click", () => { showNames = !showNames; $("names").classList.toggle("on", showNames); });
 document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", () => { location.href = "index.html"; }));

@@ -1,0 +1,12 @@
+Human-body 3D models — sources and licences
+
+body.glb, brain.glb, eye.glb, heart.glb, respiratory.glb, digestive.glb, urinary.glb
+  Cut from "Body, Male" — HuBMAP Human Reference Atlas 3D Reference Object Library (Visible Human Male),
+  published on NIH 3D: https://3d.nih.gov/entries/3DPX-021022
+  Licence: Creative Commons Attribution 4.0 (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/
+  Brain structures from the Allen Human Reference Atlas, as included in that object library.
+  Changes: parts selected, meshes simplified, Draco-compressed; Arabic names and colours added in the app.
+
+skeleton.glb
+  "Human Skeleton" — NIH 3D: https://3d.nih.gov/entries/3DPX-016838
+  Licence: CC BY 4.0. Changes: simplified and Draco-compressed.

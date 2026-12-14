@@ -22,15 +22,18 @@
       <p class="lesson" id="lesson"></p>
       <p class="desc" id="desc"></p>
     </div>
+    <div class="systems" id="systems" hidden></div>
+    <div class="pick" id="pick" hidden><i id="pickDot"></i><div><b id="pickName"></b><span id="pickSys"></span></div></div>
     <div class="loading" id="loading" hidden>جارٍ تحميل المجسّم…</div>
-    <div class="controls">
+    <div class="controls" id="controls">
       <button type="button" class="round" id="zoomIn" aria-label="تكبير"><span data-i="plus"></span></button>
       <button type="button" class="round" id="zoomOut" aria-label="تصغير"><span data-i="minus"></span></button>
       <button type="button" class="round" id="reset" aria-label="إعادة الوضع"><span data-i="reset"></span></button>
       <button type="button" class="pill small" id="spin"><span data-i="spin"></span>دوران</button>
+      <button type="button" class="pill small" id="cut" hidden><span data-i="cut"></span>مقطع</button>
       <button type="button" class="pill small" id="names"><span data-i="tag"></span>الأسماء</button>
     </div>
-    <p class="hint">اسحبي بإصبع واحد للتدوير، وبإصبعين للتكبير</p>
+    <p class="hint">اسحبي بإصبع واحد للتدوير، وبإصبعين للتكبير، والمسي أي جزء لتعرفي اسمه</p>
     <p class="credit" id="credit"></p>
   </main>
 
