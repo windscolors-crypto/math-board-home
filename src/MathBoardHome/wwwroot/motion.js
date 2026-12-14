@@ -495,3 +495,372 @@ export function neuron(ctx) {
   };
   return g;
 }
+
+// ================================================================ the journey of a bite of food
+/* Points in the body model's own coordinates (metres, HuBMAP atlas: y up, the body faces +z,
+   the body's left is +x). The atlas has no mouth, oesophagus or stomach, so those are built
+   here in their real places; everything from the duodenum on is the atlas's own organs. */
+const GP = {
+  swallow: [[0, .717, .082], [0, .716, .058], [0, .711, .036], [0, .697, .023]],
+  gullet: [[0, .697, .023], [0, .675, .02], [-.001, .649, .02], [-.004, .60, .002], [-.005, .547, -.025],
+    [-.006, .50, -.03], [0, .455, -.025], [.012, .425, -.005], [.02, .408, .013], [.025, .40, .025]],
+  stomach: [[.025, .40, .025], [.05, .423, .02], [.073, .398, .034], [.071, .362, .05], [.05, .337, .064],
+    [.026, .336, .07], [.008, .346, .064]],
+  duodenum: [[.008, .346, .064], [-.003, .354, .057], [-.02, .353, .045], [-.035, .351, .034], [-.036, .33, .024],
+    [-.035, .311, .023], [-.036, .30, .021], [-.031, .294, .024], [-.008, .291, .03], [.015, .291, .035],
+    [.03, .315, .037], [.042, .341, .038]],
+  small: [[.042, .341, .038], [.06, .347, .039], [.072, .322, .042], [.078, .292, .048], [.059, .263, .068],
+    [.042, .237, .073], [.055, .212, .06], [.07, .172, .069], [.035, .15, .06], [.007, .119, .03],
+    [-.008, .144, .042], [-.023, .177, .053], [-.0445, .1745, .061]],
+  large: [[-.0445, .1745, .061], [-.066, .15, .068], [-.08, .165, .058], [-.091, .19, .049], [-.092, .25, .047],
+    [-.096, .313, .046], [-.073, .319, .053], [-.05, .30, .08], [-.024, .284, .089], [.007, .291, .101],
+    [.036, .306, .102], [.066, .336, .085], [.088, .354, .073], [.116, .376, .051], [.108, .40, .027],
+    [.106, .38, .007], [.103, .339, .016], [.117, .284, .009], [.107, .235, .017], [.099, .186, .024],
+    [.087, .135, .059], [.071, .092, .065], [.048, .083, .057], [.01, .075, .05], [-.035, .092, .039],
+    [-.02, .10, 0], [-.002, .10, -.034]],
+  rectum: [[-.002, .10, -.034], [0, .076, -.047], [.001, .053, -.064], [-.002, .027, -.063], [.002, -.001, -.057],
+    [.001, -.026, -.073], [0, -.048, -.082]],
+};
+const FOOD = new THREE.Color("#C98B4B"), CHYME = new THREE.Color("#E0C25A"), WASTE = new THREE.Color("#7A4E2D");
+
+const DIGEST_STEPS = [
+  { d: 7, path: null, focus: [[0, .716, .07], .085], text: "في الفم: تقطع الأسنان الطعام وتطحنه (هضم ميكانيكي)، ويبدأ اللعاب بهضم النشا (هضم كيميائي)، ويشكّل اللسان اللقمة.",
+    show: ["الأسنان", "اللسان", "الغدد اللعابية"] },
+  { d: 4.5, path: "swallow", focus: [[0, .695, .045], .1], text: "البلع: يدفع اللسان اللقمة إلى البلعوم، ويُغلق لسان المزمار القصبة الهوائية حتى لا يدخلها الطعام.",
+    show: ["البلعوم", "لسان المزمار", "القصبة الهوائية"] },
+  { d: 6, path: "gullet", focus: [[0, .55, .0], .36], text: "في المريء: تنقبض عضلاته خلف اللقمة وترتخي أمامها (الحركة الدودية)، فتنتقل اللقمة إلى المعدة.",
+    show: ["المريء"] },
+  { d: 8, path: null, focus: [[.04, .38, .04], .15], text: "في المعدة: تخلط عضلاتها الطعام بالعصارة المعدية (حمض الهيدروكلوريك وإنزيم الببسين الذي يهضم البروتين)، فيصبح سائلاً كثيفاً اسمه الكيموس.",
+    show: ["المعدة"] },
+  { d: 7, path: "duodenum", focus: [[-.005, .33, .04], .15], text: "في الاثني عشر: تصبّ العصارة الصفراوية من الكبد والمرارة (تفتّت الدهون)، والعصارة البنكرياسية من البنكرياس، فيستمر الهضم.",
+    show: ["الاثنا عشر", "الكبد", "المرارة (الحويصلة الصفراوية)", "البنكرياس"] },
+  { d: 9, path: "small", focus: [[.015, .245, .05], .26], text: "في الصائم واللفائفي: يكتمل الهضم، وتمتص الخملات الغذاء المهضوم إلى الدم ليصل إلى خلايا الجسم.",
+    show: ["الصائم", "اللفائفي"] },
+  { d: 10, path: "large", focus: [[.01, .245, .045], .37], text: "في الأمعاء الغليظة (القولون): يُمتص الماء والأملاح، فتتماسك بقايا الطعام غير المهضومة وتتكوّن الفضلات.",
+    show: ["القولون الصاعد", "القولون المستعرض", "القولون النازل", "الأعور", "الزائدة الدودية"] },
+  { d: 5.5, path: "rectum", focus: [[0, .03, -.04], .2], text: "تُخزَّن الفضلات في المستقيم، ثم تخرج من الجسم عبر فتحة الشرج.",
+    show: ["المستقيم", "فتحة الشرج"] },
+];
+
+/** A soft tube along a curve whose thickness can change every frame (for the squeezing gullet
+    and the churning stomach). radius(s) gets the position along the tube, 0..1. */
+function sweep(curve, material, n, m) {
+  const frames = curve.computeFrenetFrames(n, false);
+  const centres = [];
+  for (let k = 0; k <= n; k++) centres.push(curve.getPointAt(k / n));
+  const pos = new Float32Array((n + 1) * (m + 1) * 3);
+  const idx = [];
+  for (let k = 0; k < n; k++) for (let j = 0; j < m; j++) {
+    const a = k * (m + 1) + j, b = a + m + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  mesh.shape = (radius) => {
+    let p = 0;
+    for (let k = 0; k <= n; k++) {
+      const r = radius(k / n), c = centres[k], N = frames.normals[Math.min(k, n - 1)], B = frames.binormals[Math.min(k, n - 1)];
+      for (let j = 0; j <= m; j++) {
+        const a = (j / m) * Math.PI * 2, cs = Math.cos(a) * r, sn = Math.sin(a) * r;
+        pos[p++] = c.x + cs * N.x + sn * B.x;
+        pos[p++] = c.y + cs * N.y + sn * B.y;
+        pos[p++] = c.z + cs * N.z + sn * B.z;
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals();
+  };
+  return mesh;
+}
+const bump = (x, w) => Math.exp(-(x / w) * (x / w));
+
+export function digestionStory(model, ctx) {
+  const group = new THREE.Group();
+  model.add(group);
+  const add = (o) => (group.add(o), o);
+
+  // the atlas organs turn see-through; the ones of each step come forward
+  const saved = [];
+  const byName = new Map();
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    const part = o.userData.part;
+    if (!o.isMesh || !part) return;
+    const m = o.material;
+    saved.push([o, m.transparent, m.opacity, m.depthWrite]);
+    if (part.system === "skin") return;
+    if (!byName.has(part.ar)) byName.set(part.ar, []);
+    byName.get(part.ar).push(o);
+    m.transparent = true;
+    m.opacity = .3;
+    m.depthWrite = false;
+    m.needsUpdate = true;
+  });
+
+  // ---- the mouth: tongue, two rows of teeth, and the salivary glands
+  const flesh = mat("#E58C8C", { emissive: new THREE.Color("#3A1414") });
+  const tongue = add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), flesh));
+  tongue.scale.set(.019, .0065, .031);
+  tongue.position.set(0, .7135, .078);
+  const toothMat = mat("#FBF7EA", { emissive: new THREE.Color("#2A2A26") });
+  const toothGeo = new THREE.BoxGeometry(.0042, .0062, .0042);
+  const upper = add(new THREE.Group()), lower = add(new THREE.Group());
+  for (const [row, y] of [[upper, .7225], [lower, .7155]]) {
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 13 - .5) * Math.PI * 1.12;
+      const t = new THREE.Mesh(toothGeo, toothMat);
+      t.position.set(.0215 * Math.sin(a), y, .089 + .027 * Math.cos(a));
+      t.rotation.y = a;
+      row.add(t);
+    }
+  }
+  const glandMat = mat("#EBC872", { emissive: new THREE.Color("#3A2E10") });
+  const glands = [];
+  for (const sx of [-1, 1]) {
+    for (const [p, s] of [[[.043, .728, .058], [.009, .016, .012]], [[.029, .703, .076], [.009, .006, .012]], [[.011, .707, .098], [.005, .0035, .009]]]) {
+      const g = add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), glandMat));
+      g.scale.set(...s);
+      g.position.set(sx * p[0], p[1], p[2]);
+      glands.push(g);
+    }
+  }
+  // drops of saliva running from each gland into the mouth
+  const saliva = glands.map((g) => {
+    const d = add(spot(0x7FC8F0, .0016));
+    d.userData.from = g.position.clone();
+    d.userData.to = new THREE.Vector3(g.position.x * .3, .716, .086);
+    return d;
+  });
+  // bits of food that gather into one soft ball
+  const crumbs = [];
+  for (let k = 0; k < 9; k++) {
+    const c = add(new THREE.Mesh(new THREE.SphereGeometry(.0028, 10, 8), mat("#C98B4B")));
+    const a = k / 9 * Math.PI * 2;
+    c.userData.home = new THREE.Vector3(.016 * Math.cos(a), .7175 + .002 * Math.sin(a * 3), .084 + .014 * Math.sin(a));
+    crumbs.push(c);
+  }
+
+  // ---- throat and gullet, built as a tube that squeezes behind the bite
+  const gulletCurve = path(GP.gullet);
+  const gullet = add(sweep(gulletCurve, mat("#E7A48C", { transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide, emissive: new THREE.Color("#301810") }), 140, 18));
+  const gulletLen = gulletCurve.getLength();
+  const gulletBase = (s) => (s < .12 ? .0105 - .035 * s : .0065) + (s > .93 ? (s - .93) * .08 : 0);
+  gullet.shape(gulletBase);
+
+  // ---- the stomach: a J-shaped bag, wide at the top and narrow at its exit (the pylorus)
+  const stomachCurve = path(GP.stomach);
+  const stomachMat = mat("#EE9C86", { transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide, emissive: new THREE.Color("#3A1A12") });
+  const stomach = add(sweep(stomachCurve, stomachMat, 90, 24));
+  const stomachBase = (s) => {
+    const r = s < .12 ? .009 + .17 * s : s < .3 ? .03 + .02 * (s - .12) : s < .62 ? .034 - .03 * (s - .3) : .0245 - .052 * (s - .62);
+    return Math.max(.0065, r);
+  };
+  stomach.shape(stomachBase);
+  // juice drops in the stomach wall
+  const acid = [];
+  for (let k = 0; k < 26; k++) {
+    const d = add(spot(0xB6E05A, .0014));
+    d.userData.s = Math.random();
+    d.userData.a = Math.random() * Math.PI * 2;
+    acid.push(d);
+  }
+
+  // ---- bile and pancreatic juice running to their opening in the duodenum
+  const ampulla = V([-.035, .311, .023]);
+  const bilePath = path([[-.076, .354, .059], [-.062, .352, .045], [-.045, .352, .028], [-.035, .34, .018], [-.03, .325, .019], [-.035, .311, .023]]);
+  const pancPath = path([[.051, .361, -.013], [.03, .35, .0], [.005, .338, .018], [-.018, .329, .024], [-.035, .311, .023]]);
+  const juice = [];
+  for (const [curve, colour] of [[bilePath, 0x5BC85B], [pancPath, 0xF2D25A]]) {
+    for (let k = 0; k < 10; k++) {
+      const d = add(spot(colour, .0017));
+      d.userData.curve = curve;
+      d.userData.u = k / 10;
+      juice.push(d);
+    }
+  }
+
+  // ---- what leaves the gut: food into the blood (small intestine), water (large intestine)
+  const leaving = [];
+  for (let k = 0; k < 40; k++) {
+    const d = add(spot(0xF05A5A, .0014));
+    d.visible = false;
+    d.userData.life = 0;
+    leaving.push(d);
+  }
+
+  // ---- the bite itself, with a glow so it can be followed through the organs
+  const bolus = add(spot(0xffffff, 1));
+  bolus.scale.setScalar(.0075);
+  const halo = add(glow(0xFFE0A0, .03));
+  const curves = Object.fromEntries(Object.entries(GP).map(([k, p]) => [k, path(p)]));
+
+  // ---- names: each step shows only its own
+  const where = {
+    "الأسنان": [.019, .725, .1], "اللسان": [0, .7135, .09], "الغدد اللعابية": [.043, .728, .058],
+    "البلعوم": [0, .708, .03], "المريء": [-.005, .56, -.022], "المعدة": [.068, .38, .045], "فتحة الشرج": [0, -.046, -.08],
+  };
+  const stepLabels = new Map();
+  const box = new THREE.Box3(), tmpBox = new THREE.Box3();
+  for (const name of new Set(DIGEST_STEPS.flatMap((s) => s.show))) {
+    let obj;
+    if (where[name]) obj = anchorAt(group, V(where[name]));
+    else {
+      const list = byName.get(name);
+      if (!list) continue;
+      box.makeEmpty();
+      list.forEach((o) => box.union(tmpBox.setFromObject(o)));
+      obj = new THREE.Object3D();
+      group.worldToLocal(obj.position.copy(box.getCenter(new THREE.Vector3())));
+      group.add(obj);
+    }
+    stepLabels.set(name, ctx.addLabel(name, obj));
+  }
+  ctx.setOtherLabels(false);
+
+  // the epiglottis tips down over the windpipe while swallowing
+  const lid = (byName.get("لسان المزمار") || []).map((o) => {
+    const pivot = o.parent.worldToLocal(model.localToWorld(V([-.003, .672, .04])));
+    return { o, pivot, base: o.matrix.clone() };
+  });
+  lid.forEach(({ o }) => { o.matrixAutoUpdate = false; });
+  const rot = new THREE.Matrix4(), tr = new THREE.Matrix4(), back = new THREE.Matrix4();
+
+  const colour = new THREE.Color();
+  let clock = 0, lastStep = -1;
+  return {
+    steps: DIGEST_STEPS,
+    update(t, i, f, dt) {
+      clock += dt;
+      const step = DIGEST_STEPS[i];
+      if (i !== lastStep) { lastStep = i; ctx.focus?.(model, step.focus[0], step.focus[1]); }
+      const u = smooth(clamp01(f * 1.08));
+
+      // mouth: chewing, saliva, crumbs coming together
+      const chew = i === 0 && f < .75 ? Math.max(0, Math.sin(clock * 9)) : 0;
+      lower.position.y = -.0045 * chew;
+      tongue.position.y = .7135 - .003 * chew + (i === 1 ? .003 * Math.sin(Math.PI * clamp01(f * 2)) : 0);
+      saliva.forEach((d, k) => {
+        d.visible = i === 0;
+        const p = (clock * .7 + k / saliva.length) % 1;
+        d.position.lerpVectors(d.userData.from, d.userData.to, p);
+      });
+      const gather = i === 0 ? smooth(clamp01((f - .25) / .55)) : 1;
+      crumbs.forEach((c) => {
+        c.visible = i === 0 && gather < .98;
+        c.position.copy(c.userData.home).lerp(V(GP.swallow[0]), gather);
+        c.position.y += .002 * chew;
+      });
+
+      // where the bite is, its size and colour
+      let p = new THREE.Vector3(), size = .0075;
+      colour.copy(FOOD);
+      if (i === 0) { p.set(...GP.swallow[0]); size = .0075 * gather; }
+      else if (i === 3) {
+        // round and round inside the stomach, then out through the pylorus
+        const stir = clamp01(f / .8);
+        const s = f < .8 ? .35 + .22 * Math.sin(stir * Math.PI * 4) : .55 + .45 * smooth((f - .8) / .2);
+        stomachCurve.getPointAt(Math.min(1, s), p);
+        const k = clamp01(f / .7);
+        colour.lerpColors(FOOD, CHYME, k);
+        size = .0075 - .002 * k;
+      } else {
+        curves[step.path].getPointAt(u, p);
+        if (i >= 4) { colour.copy(CHYME); size = .0055 - (i === 5 ? .0015 * u : 0); }
+        if (i === 5) size = .0055 - .0015 * u;
+        if (i === 6) { colour.lerpColors(CHYME, WASTE, u); size = .004 + .0015 * u; }
+        if (i === 7) { colour.copy(WASTE); size = .0055; }
+      }
+      bolus.position.copy(p);
+      bolus.scale.setScalar(Math.max(.0001, size));
+      bolus.material.color.copy(colour);
+      halo.position.copy(p);
+      halo.material.color.copy(colour).lerp(new THREE.Color(0xffffff), .35);
+      halo.scale.setScalar(size > .001 ? (i <= 1 ? .012 : .028) + .004 * Math.sin(clock * 7) : .0001);
+
+      // the gullet squeezes behind the bite and widens around it
+      let along = -1;
+      if (i === 2) along = u;
+      else if (i === 1) along = -.05 + .07 * u;
+      gullet.shape(along < -.02 ? gulletBase : (s) => {
+        const d = (s - along) * gulletLen;
+        return gulletBase(s) * (1 + .85 * bump(d, .012) - .45 * bump(d + .03, .012));
+      });
+      // the stomach churns in waves
+      const churn = i === 3 ? 1 : 0;
+      stomach.shape(churn ? (s) => stomachBase(s) * (1 + .07 * Math.sin(s * 22 - clock * 5)) : stomachBase);
+      stomachMat.emissive.setHex(i === 3 ? 0x5A2418 : 0x3A1A12);
+      acid.forEach((d) => {
+        d.visible = i === 3;
+        if (!d.visible) return;
+        const s = .1 + .75 * ((d.userData.s + clock * .05) % 1);
+        stomachCurve.getPointAt(s, d.position);
+        const r = stomachBase(s) * .85, a = d.userData.a + clock * .8;
+        d.position.x += r * Math.cos(a) * .7;
+        d.position.y += r * Math.sin(a) * .7;
+      });
+
+      // the epiglottis
+      const tip = i === 1 ? Math.sin(Math.PI * clamp01((f - .1) / .75)) : 0;
+      for (const { o, pivot, base } of lid) {
+        tr.makeTranslation(pivot.x, pivot.y, pivot.z);
+        back.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+        rot.makeRotationX(1.1 * tip);
+        o.matrix.copy(tr).multiply(rot).multiply(back).multiply(base);
+        o.matrixWorldNeedsUpdate = true;
+      }
+
+      // bile and pancreatic juice
+      juice.forEach((d) => {
+        d.visible = i === 4;
+        if (!d.visible) return;
+        d.userData.curve.getPointAt((d.userData.u + clock * .18) % 1, d.position);
+      });
+
+      // food into the blood, water out of the colon
+      const emit = i === 5 || i === 6;
+      for (const d of leaving) {
+        if (d.userData.life > 0) {
+          d.userData.life -= dt;
+          d.position.addScaledVector(d.userData.v, dt);
+          d.visible = d.userData.life > 0;
+        } else if (emit && Math.random() < dt * 3) {
+          d.position.copy(p);
+          d.userData.v = new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).setLength(.018);
+          d.userData.life = 1.1;
+          d.material.color.setHex(i === 5 ? 0xF05A5A : 0x5AA8F0);
+          d.visible = true;
+        } else d.visible = false;
+      }
+
+      // this step's organs light up, and only their names show
+      const lit = new Set(step.show);
+      for (const [name, list] of byName) {
+        const on = lit.has(name);
+        for (const o of list) {
+          o.material.opacity = on ? .85 : .2;
+          o.material.emissive.copy(o.material.color).multiplyScalar(on ? .25 + .1 * Math.sin(clock * 4) : 0);
+        }
+      }
+      const glowOn = (o, on) => o.material.emissive.copy(o.material.color).multiplyScalar(on ? .2 + .12 * Math.sin(clock * 4) : .02);
+      glowOn(tongue, lit.has("اللسان"));
+      glandMat.emissive.setHex(lit.has("الغدد اللعابية") ? 0x6A5420 : 0x2A2010);
+      gullet.material.emissive.setHex(i === 1 || i === 2 ? 0x5A2A18 : 0x301810);
+      for (const [name, l] of stepLabels) l.hiddenBySystem = !lit.has(name);
+    },
+    stop() {
+      for (const [o, transparent, opacity, depthWrite] of saved) {
+        Object.assign(o.material, { transparent, opacity, depthWrite });
+        o.material.emissive.setHex(0);
+        o.material.needsUpdate = true;
+      }
+      lid.forEach(({ o, base }) => { o.matrix.copy(base); o.matrixAutoUpdate = true; o.matrix.decompose(o.position, o.quaternion, o.scale); });
+      stepLabels.forEach((l) => ctx.removeLabel(l));
+      ctx.setOtherLabels(true);
+      model.remove(group);
+      group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    },
+  };
+}

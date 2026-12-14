@@ -215,5 +215,14 @@ export function nameFor(rules, obj, stop) {
   return null;
 }
 
-export const ANATOMY = { HEART, EYE, URINARY, RESPIRATORY, DIGESTIVE, BODY, BRAIN };
+/* the journey of food: the digestive organs, with the skin, the larynx and the windpipe for orientation */
+const DIGESTION = [
+  [/VH_M_skin|integumentary/, "الجلد", "#9CC9F0", { system: "skin" }],
+  [/tonsil/, "اللوزتان", "#E98A8A"],
+  [/hyoid/, "العظم اللامي", "#EDE3CC"],
+  ...RESPIRATORY.slice(0, 7),
+  ...DIGESTIVE,
+];
+
+export const ANATOMY = { HEART, EYE, URINARY, RESPIRATORY, DIGESTIVE, BODY, BRAIN, DIGESTION };
 export { BODY_SYSTEMS };

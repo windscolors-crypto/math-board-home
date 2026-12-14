@@ -6,7 +6,7 @@ import { GLTFLoader } from "./lib/three/GLTFLoader.js";
 import { DRACOLoader } from "./lib/three/DRACOLoader.js";
 import { mergeGeometries } from "./lib/three/BufferGeometryUtils.js";
 import { ANATOMY, BODY_SYSTEMS, nameFor } from "./anatomy.js";
-import { heartFlow, reflexArc, neuron } from "./motion.js";
+import { heartFlow, reflexArc, neuron, digestionStory } from "./motion.js";
 
 // ================================================================ icons
 const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -64,6 +64,10 @@ const MODELS = [
     desc: "الكبد والمرارة والبنكرياس والأمعاء الدقيقة والغليظة. ملاحظة: المريء والمعدة غير موجودين في هذا المجسّم.",
     file: "body/digestive.glb", credit: HRA, anatomy: "DIGESTIVE",
     labels: ["الكبد", "المرارة (الحويصلة الصفراوية)", "البنكرياس", "الاثنا عشر", "الصائم", "اللفائفي", "القولون الصاعد", "القولون المستعرض", "القولون النازل", "الزائدة الدودية", "المستقيم"] },
+  { group: "جسم الإنسان", id: "digestion", name: "رحلة اللقمة في الجهاز الهضمي", color: "#E0A050", lesson: BODY_LESSON + " (الجهاز الهضمي)",
+    desc: "تابعي اللقمة من الفم إلى فتحة الشرج خطوة خطوة.",
+    file: "body/digestion.glb", credit: HRA + " — الفم والمريء والمعدة مرسومة تقريبياً", anatomy: "DIGESTION", story: digestionStory,
+    box: [[-.13, -.06, -.1], [.13, .76, .14]] },
   { group: "جسم الإنسان", id: "urinary", name: "الجهاز البولي", color: "#E3B04B", lesson: BODY_LESSON + " (الجهاز البولي)",
     desc: "الكليتان والحالبان والمثانة. شغّلي «مقطع» لترَي داخل الكلية: القشرة والأهرام الكلوية والحوض الكلوي.",
     file: "body/urinary.glb", credit: HRA, anatomy: "URINARY",
@@ -192,8 +196,26 @@ const motionCtx = {
   addLabel,
   removeLabel,
   // hides (or brings back) the model's own names while a story shows its own
+  // glides the camera to a point of the model (its own coordinates), showing `height` of it
+  focus(model, p, height) {
+    const target = model.localToWorld(new THREE.Vector3(...p));
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const dist = Math.max(height / 2 / tv, height * .6 / (tv * camera.aspect)) * 1.25;
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    focusAnim = { t: 0, fromT: controls.target.clone(), toT: target, fromP: camera.position.clone(), toP: target.clone().addScaledVector(dir, dist) };
+  },
   setOtherLabels(on) { for (const l of labels) if (!on || l.storyHidden) { l.hiddenBySystem = !on; l.storyHidden = !on; } },
 };
+
+let focusAnim = null;
+function focusTick(dt) {
+  if (!focusAnim) return;
+  focusAnim.t = Math.min(1, focusAnim.t + dt / 1.2);
+  const k = focusAnim.t * focusAnim.t * (3 - 2 * focusAnim.t);
+  controls.target.lerpVectors(focusAnim.fromT, focusAnim.toT, k);
+  camera.position.lerpVectors(focusAnim.fromP, focusAnim.toP, k);
+  if (focusAnim.t >= 1) focusAnim = null;
+}
 
 const tmp = new THREE.Vector3();
 const lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -279,6 +301,7 @@ renderer.setAnimationLoop(() => {
   last = now;
   tickers.forEach((t) => t(dt));
   storyTick(dt);
+  focusTick(dt);
   if (autoSpin && root) root.rotation.y += dt * .35;
   if (cutOn) { camera.getWorldDirection(clipPlane.normal); clipPlane.constant = -clipPlane.normal.dot(controls.target); }
   controls.update();
@@ -686,7 +709,16 @@ async function show(m) {
       else if (m.bone) root.add(prepareBones(gltf.scene));
       else root.add(gltf.scene);
       scene.add(root);
-      frame(root, m.fit || (m.anatomy || m.bone ? 1.9 : 1.6), m.view);
+      if (m.box) {
+        // frame only part of the model (the trunk and head, not the legs)
+        const b = new THREE.Box3(new THREE.Vector3(...m.box[0]), new THREE.Vector3(...m.box[1]));
+        const holder = new THREE.Mesh(new THREE.BoxGeometry(...b.getSize(new THREE.Vector3()).toArray()));
+        b.getCenter(holder.position);
+        const c = b.getCenter(new THREE.Vector3());
+        frame(holder, m.fit || 1.15, m.view, true);
+        root.position.sub(c);
+      } else frame(root, m.fit || (m.anatomy || m.bone ? 1.9 : 1.6), m.view);
+      if (m.story) startStory(m.story(root.children[0], motionCtx));
     }
   } catch (err) {
     $("desc").textContent = "تعذّر تحميل هذا المجسّم.";
@@ -721,6 +753,7 @@ function stopStory() {
   $("storyText").hidden = true;
   $("stage").classList.remove("storying");
   resize();
+  focusAnim = null;
   if ($("flow").classList.contains("on")) { camera.position.copy(home.position); controls.target.set(0, 0, 0); }
   $("flow").classList.remove("on");
 }
