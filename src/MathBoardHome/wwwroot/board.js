@@ -1814,6 +1814,7 @@
           b.type = "button";
           b.className = "dc-chip" + (l.name === name ? " on" : "");
           b.textContent = l.name;
+          b.dir = "auto";
           b.addEventListener("click", () => { name = l.name; words = l.words.slice(); setup(); p.place(); });
           box.appendChild(b);
         });
