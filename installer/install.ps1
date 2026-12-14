@@ -214,11 +214,21 @@ Say 'Done.' Green
 
 $linkName = 'الرئيسية - غرفة الرياضيات.lnk'
 foreach ($folder in @("$env:PUBLIC\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs")) {
-    $lnk = $shell.CreateShortcut((Join-Path $folder $linkName))
-    $lnk.TargetPath = $Exe
-    $lnk.WorkingDirectory = $Dest
-    $lnk.IconLocation = "$Exe,0"
-    $lnk.Save()
+    try {
+        # WScript.Shell cannot save a shortcut whose name has Arabic letters, so save it
+        # under an English name first and then rename the file.
+        $tmp = Join-Path $folder 'MathBoardHome.lnk'
+        $lnk = $shell.CreateShortcut($tmp)
+        $lnk.TargetPath = $Exe
+        $lnk.WorkingDirectory = $Dest
+        $lnk.IconLocation = "$Exe,0"
+        $lnk.Save()
+        $final = Join-Path $folder $linkName
+        if (Test-Path -LiteralPath $final) { Remove-Item -LiteralPath $final -Force }
+        Move-Item -LiteralPath $tmp -Destination $final -Force
+    } catch {
+        Say "Could not create the shortcut in $folder ($($_.Exception.Message)). The home screen still starts by itself." Yellow
+    }
 }
 
 Step 'Finished'

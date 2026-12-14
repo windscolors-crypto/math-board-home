@@ -19,7 +19,8 @@ Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 
 
 $linkName = 'الرئيسية - غرفة الرياضيات.lnk'
 foreach ($folder in @("$env:PUBLIC\Desktop", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs")) {
-    Remove-Item (Join-Path $folder $linkName) -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $folder $linkName) -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $folder 'MathBoardHome.lnk') -ErrorAction SilentlyContinue
 }
 
 if (Test-Path $Dest) {
