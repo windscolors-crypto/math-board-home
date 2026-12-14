@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>خرائط تاريخية</title>
+  <link rel="stylesheet" href="history.css">
+</head>
+<body>
+  <header class="top">
+    <button type="button" class="pill" data-home><span data-i="home"></span>الرئيسية</button>
+    <h1 id="title">خرائط تاريخية</h1>
+    <div class="grades" id="grades"></div>
+  </header>
+
+  <main class="stage">
+    <div class="map-wrap">
+      <svg id="map" aria-label="خريطة تاريخية"></svg>
+      <button type="button" class="chip toggle" id="modern"><span data-i="tag"></span>دول اليوم</button>
+      <p class="legend" id="legend"></p>
+    </div>
+
+    <aside class="side">
+      <div class="topics" id="topics"></div>
+      <article class="card" id="card">
+        <p class="unit" id="unit"></p>
+        <p class="date" id="date"></p>
+        <h2 id="stepTitle"></h2>
+        <p class="text" id="text"></p>
+      </article>
+    </aside>
+  </main>
+
+  <footer class="timeline">
+    <div class="ctrl">
+      <button type="button" class="round" id="prev" aria-label="السابق"><span data-i="right"></span></button>
+      <button type="button" class="round play" id="play" aria-label="تشغيل"><span data-i="play"></span></button>
+      <button type="button" class="round" id="next" aria-label="التالي"><span data-i="left"></span></button>
+    </div>
+    <div class="track" id="track"><div class="bar"><i id="fill"></i></div></div>
+  </footer>
+  <p class="credit">الحدود والمسارات تقريبية للتوضيح، فاعتمدي ما في الكتاب المدرسي عند الاختلاف. خريطة الأساس: Natural Earth.</p>
+
+  <script src="world.js"></script>
+  <script src="history-data.js"></script>
+  <script src="history.js"></script>
+</body>
+</html>
