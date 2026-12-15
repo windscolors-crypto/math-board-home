@@ -227,6 +227,22 @@ namespace MathBoardHome
             string www = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot");
             core.SetVirtualHostNameToFolderMapping(HostName, www, CoreWebView2HostResourceAccessKind.Allow);
 
+            // After an update the pages must not come from the browser cache of the old version.
+            try
+            {
+                string verFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "version.txt");
+                string seenFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MathBoardHome", "seen-version.txt");
+                string ver = File.Exists(verFile) ? File.ReadAllText(verFile).Trim() : "";
+                string seen = File.Exists(seenFile) ? File.ReadAllText(seenFile).Trim() : "";
+                if (ver != seen)
+                {
+                    await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache);
+                    File.WriteAllText(seenFile, ver);
+                    Log.Write("New version " + ver + " (was " + (seen == "" ? "unknown" : seen) + "); page cache cleared");
+                }
+            }
+            catch (Exception ex) { Log.Write("Could not clear the page cache", ex); }
+
             core.WebMessageReceived += OnWebMessage;
             core.NewWindowRequested += (s, e) => { e.Handled = true; Launcher.OpenUrl(e.Uri); };
             core.NavigationStarting += (s, e) =>

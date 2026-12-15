@@ -39,8 +39,20 @@ try {
     }
     if (-not $rel) { L 'No internet connection; will try again later.'; exit 0 }
 
+    # Older installs ran this task only at start-up and at 10:30; also run it when someone signs in.
+    try {
+        $task = Get-ScheduledTask -TaskName 'MathBoardHome Updater' -ErrorAction Stop
+        if (-not ($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' })) {
+            $logon = New-ScheduledTaskTrigger -AtLogOn
+            $logon.Delay = 'PT1M'
+            Set-ScheduledTask -TaskName 'MathBoardHome Updater' -Trigger (@($task.Triggers) + $logon) | Out-Null
+            L 'Added a sign-in trigger to the updater task.'
+        }
+    } catch { L ('Could not add the sign-in trigger: ' + $_.Exception.Message) }
+
     $latest = $rel.tag_name
     $asset = $null
+    if ((V $latest) -le (V $current)) { L "Up to date ($current)." }
     if ((V $latest) -gt (V $current)) {
 
         $asset = @($rel.assets | Where-Object { $_.name -eq 'MathBoardHome.zip' })[0]
