@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مصحف التجويد</title>
+  <link rel="stylesheet" href="mushaf.css">
+</head>
+<body class="colors">
+  <main class="stage" id="stage">
+    <button type="button" class="turn next" id="next" aria-label="الصفحة التالية"><span data-i="left"></span></button>
+    <div class="spread" id="spread"></div>
+    <button type="button" class="turn prev" id="prev" aria-label="الصفحة السابقة"><span data-i="right"></span></button>
+  </main>
+
+  <!-- the ayah being played or chosen -->
+  <div class="ayah-menu" id="ayahMenu" hidden>
+    <span id="ayahName"></span>
+    <button type="button" class="pill gold" id="playHere"><span data-i="play"></span>استمعي من هنا</button>
+    <button type="button" class="icon-btn" id="ayahClose" aria-label="إلغاء التحديد"><span data-i="x"></span></button>
+  </div>
+
+  <footer class="bar">
+    <button type="button" class="pill" data-home><span data-i="home"></span>الرئيسية</button>
+    <button type="button" class="pill" id="openSurahs"><span data-i="list"></span><span class="t">السور</span></button>
+    <button type="button" class="pill" id="openJuz"><span data-i="layers"></span><span class="t">الأجزاء</span></button>
+    <button type="button" class="pill num" id="openPage">صفحة <b id="pageNo">١</b></button>
+    <button type="button" class="pill toggle on" id="tColors"><span data-i="palette"></span><span class="t">ألوان التجويد</span></button>
+    <button type="button" class="pill" id="openLegend"><span data-i="info"></span><span class="t">دليل الألوان</span></button>
+    <button type="button" class="pill toggle" id="tSpread"><span data-i="book"></span><span class="t" id="modeLbl">صفحتان</span></button>
+    <div class="audio">
+      <button type="button" class="pill gold" id="play"><span data-i="play"></span><span id="playLbl">استماع</span></button>
+      <button type="button" class="pill" id="openAudio"><span data-i="settings"></span><span class="t" id="audioLbl">الحصري المعلم</span></button>
+    </div>
+  </footer>
+
+  <!-- dialogs -->
+  <div class="layer" id="dlgSurahs" hidden>
+    <section class="card wide" role="dialog" aria-label="السور">
+      <header><h2>السور</h2><input type="search" id="surahFind" placeholder="ابحثي باسم السورة أو رقمها" autocomplete="off"><button type="button" class="icon-btn" data-close aria-label="إغلاق"><span data-i="x"></span></button></header>
+      <div class="grid" id="surahGrid"></div>
+    </section>
+  </div>
+  <div class="layer" id="dlgJuz" hidden>
+    <section class="card" role="dialog" aria-label="الأجزاء">
+      <header><h2>الأجزاء</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق"><span data-i="x"></span></button></header>
+      <div class="grid juz" id="juzGrid"></div>
+    </section>
+  </div>
+  <div class="layer" id="dlgPage" hidden>
+    <section class="card small" role="dialog" aria-label="انتقلي إلى صفحة">
+      <header><h2>انتقلي إلى صفحة</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق"><span data-i="x"></span></button></header>
+      <div class="pad-out" id="padOut">١</div>
+      <div class="pad" id="pad"></div>
+      <button type="button" class="pill gold block" id="padGo">اذهبي</button>
+    </section>
+  </div>
+  <div class="layer" id="dlgLegend" hidden>
+    <section class="card" role="dialog" aria-label="دليل الألوان">
+      <header><h2>دليل ألوان التجويد</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق"><span data-i="x"></span></button></header>
+      <ul class="legend" id="legend"></ul>
+      <label class="check"><input type="checkbox" id="tTafkhim"> لوّني حروف التفخيم بالأزرق الغامق</label>
+    </section>
+  </div>
+  <div class="layer" id="dlgAudio" hidden>
+    <section class="card" role="dialog" aria-label="الاستماع">
+      <header><h2>الاستماع</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق"><span data-i="x"></span></button></header>
+      <h3>القارئ</h3>
+      <div class="chips" id="reciters"></div>
+      <h3>تكرار كل آية</h3>
+      <div class="chips" id="repeats"></div>
+      <label class="check"><input type="checkbox" id="tEcho"> مهلة بعد كل آية لتردّدها الطالبات</label>
+      <p class="note">الصوت يحتاج اتصالاً بالإنترنت. المصحف نفسه يعمل بدونه.</p>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="mushaf-data.js"></script>
+  <script src="mushaf.js"></script>
+</body>
+</html>

@@ -127,6 +127,7 @@
 ## للمطوّرين
 - `src/MathBoardHome`: برنامج C# على .NET Framework 4.8 (مدمج في ويندوز 11) يعرض الواجهة عبر WebView2.
 - `src/MathBoardHome/wwwroot`: الواجهة (HTML/CSS/JS). الخط Readex Pro (رخصة OFL) والأيقونات من Lucide (رخصة ISC).
+- مصحف التجويد (`mushaf.html`): النص العثماني وعلامات التجويد من Quran.com عبر حزمة react-native-quran-tajweed (MIT)، وتقسيم الأسطر والصفحات (طبعة المدينة ١٤٤١هـ) من حزمة quran-qcf4 (MIT)، والخط Amiri Quran (رخصة OFL). الصوت يُشغَّل من everyayah.com ويحتاج إنترنت.
 - `installer`: سكربتات التثبيت والإزالة.
 - كل دفعة إلى `main` تبني الملف وتنشره في Releases عبر GitHub Actions.
 
