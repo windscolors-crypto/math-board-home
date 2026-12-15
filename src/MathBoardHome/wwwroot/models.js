@@ -33,9 +33,9 @@ const HRA = "NIH 3D / HuBMAP Human Reference Atlas (CC BY 4.0)";
 const BODY_LESSON = "الثامن، العلوم: جسم الإنسان وصحته";
 const MODELS = [
   { group: "الخلية", id: "animal-cell", name: "الخلية الحيوانية", color: "#F28B66", lesson: "التاسع، علوم حياتية: الأنسجة الحيوانية",
-    desc: "مقطع في خلية حيوانية: الغشاء البلازمي شفاف لتظهر العضيات في الداخل.", build: animalCell },
+    desc: "مقطع في خلية حيوانية: الغشاء البلازمي شفاف لتظهر العضيات في الداخل.", build: animalCell, callouts: true },
   { group: "الخلية", id: "plant-cell", name: "الخلية النباتية", color: "#8BC34A", lesson: "التاسع، علوم حياتية: الأنسجة النباتية",
-    desc: "تتميز عن الخلية الحيوانية بالجدار الخلوي والبلاستيدات الخضراء والفجوة العصارية الكبيرة.", build: plantCell },
+    desc: "تتميز عن الخلية الحيوانية بالجدار الخلوي والبلاستيدات الخضراء والفجوة العصارية الكبيرة.", build: plantCell, callouts: true },
   { group: "جسم الإنسان", id: "body", name: "أجهزة جسم الإنسان", color: "#E57373", lesson: BODY_LESSON,
     desc: "أعضاء جسم الإنسان في أماكنها الحقيقية. أظهري أو أخفي كل جهاز من الأزرار، والمسي أي عضو لتعرفي اسمه.",
     file: "body/body.glb", credit: HRA, anatomy: "BODY", merge: true, systems: true,
@@ -76,7 +76,7 @@ const MODELS = [
     desc: "الهيكل العظمي الكامل للإنسان: الجمجمة والعمود الفقري والقفص الصدري والأطراف.",
     file: "body/skeleton.glb", credit: "NIH 3D (CC BY 4.0)", bone: true },
   { group: "النبات", id: "flower", name: "تركيب الزهرة", color: "#E8A0B4", lesson: "العاشر، علوم حياتية: النباتات الوعائية البذرية",
-    desc: "الأجزاء الذكرية (الأسدية) والأنثوية (الكربلة) حول التخت. أزيلت بتلتان ليظهر الداخل.", build: flower },
+    desc: "الأجزاء الذكرية (الأسدية) والأنثوية (الكربلة) حول التخت. أزيلت بتلتان ليظهر الداخل.", build: flower, callouts: true },
   { group: "النبات", id: "fern", name: "جذع سرخس شجري", color: "#4CAF50", lesson: "العاشر، علوم حياتية: النباتات الوعائية اللابذرية",
     desc: "قطعة من جذع سرخس شجري، وعليه آثار قواعد الأوراق (السعف) التي سقطت. السرخس نبات وعائي لا يُنتج بذوراً ويتكاثر بالأبواغ. (Cyathea furfuracea)", file: "fern.glb", credit: SI },
   { group: "اللافقاريات", id: "beetle", name: "خنفساء", color: "#C68B3E", lesson: "العاشر، علوم حياتية: اللافقاريات",
@@ -240,7 +240,9 @@ function placeCallouts() {
   const gap = r.width * .03;
   const sysW = $("systems").hidden ? 0 : $("systems").getBoundingClientRect().width + r.width * .02;
   const cols = { left: [], right: [] };
-  const bottom = Math.min($("controls").getBoundingClientRect().top - r.top, r.height) - 10;
+  const hint = document.querySelector(".hint");
+  const hintTop = hint && hint.offsetParent ? hint.getBoundingClientRect().top : Infinity;
+  const bottom = Math.min($("controls").getBoundingClientRect().top, hintTop) - r.top - 10;
   for (const l of labels) {
     const visible = showNames && !l.hiddenBySystem;
     l.obj.getWorldPosition(tmp);
