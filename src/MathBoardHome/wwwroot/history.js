@@ -20,6 +20,12 @@
     pause: I('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>'),
     right: I('<path d="m9 18 6-6-6-6"/>'),
     left: I('<path d="m15 18-6-6 6-6"/>'),
+    image: I('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'),
+    mic: I('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>'),
+    stop: I('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
+    volume: I('<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.4 18.4a9 9 0 0 0 0-12.7"/>'),
+    trash: I('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+    x: I('<path d="M18 6 6 18M6 6l12 12"/>'),
   };
   const icons = (root = document) => root.querySelectorAll("[data-i]").forEach((el) => { el.innerHTML = ICONS[el.dataset.i] || ""; });
   icons();
@@ -243,6 +249,7 @@
     $("prev").disabled = i === 0;
     $("next").disabled = i === t.steps.length - 1;
     flyTo(s.view || t.view, instant);
+    document.dispatchEvent(new CustomEvent("hist-step", { detail: { key: t.id + ":" + i } }));
   }
 
   function drawIn(g) {
@@ -331,8 +338,9 @@
   }
 
   function stopPlay() {
-    clearInterval(playTimer);
+    clearTimeout(playTimer);
     playTimer = 0;
+    if (window.__histMedia) window.__histMedia.stopAudio();
     const b = $("play");
     b.querySelector("[data-i]").dataset.i = "play";
     b.setAttribute("aria-label", "تشغيل");
@@ -345,11 +353,22 @@
     b.querySelector("[data-i]").dataset.i = "pause";
     b.setAttribute("aria-label", "إيقاف");
     icons(b);
-    playTimer = setInterval(() => {
-      if (step >= topic.steps.length - 1) { stopPlay(); return; }
-      setStep(step + 1);
-    }, 9000);
+    // with the teacher's recording the next step waits for it to end; otherwise 9 seconds
+    const run = async () => {
+      const m = window.__histMedia;
+      const said = m ? await m.narrate(topic.id + ":" + step) : false;
+      if (!playTimer) return;
+      playTimer = setTimeout(() => {
+        if (!playTimer) return;
+        if (step >= topic.steps.length - 1) { stopPlay(); return; }
+        setStep(step + 1);
+        run();
+      }, said ? 1500 : 9000);
+    };
+    playTimer = -1;
+    run();
   });
+  window.__histIcons = icons;
   $("prev").addEventListener("click", () => { stopPlay(); setStep(step - 1); });
   $("next").addEventListener("click", () => { stopPlay(); setStep(step + 1); });
   document.addEventListener("keydown", (e) => {
@@ -363,6 +382,6 @@
     topic.modernLayer.classList.toggle("off", !modernOn);
   });
 
-  window.__hist = { open, go: (i) => setStep(i, true), get step() { return step; } };
+  window.__hist = { open, go: (i) => setStep(i, true), get step() { return step; }, get topic() { return topic && topic.id; } };
   open(store.get("history.topic") || "dawn");
 })();

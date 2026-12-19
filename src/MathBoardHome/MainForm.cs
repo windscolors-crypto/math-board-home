@@ -244,6 +244,14 @@ namespace MathBoardHome
             catch (Exception ex) { Log.Write("Could not clear the page cache", ex); }
 
             core.WebMessageReceived += OnWebMessage;
+            // The teacher records her own narration for the historical maps: allow the microphone
+            // for our own pages only, without a prompt the teacher would not understand.
+            core.PermissionRequested += (s, e) =>
+            {
+                if (e.PermissionKind == CoreWebView2PermissionKind.Microphone &&
+                    e.Uri.StartsWith("https://" + HostName + "/", StringComparison.OrdinalIgnoreCase))
+                    e.State = CoreWebView2PermissionState.Allow;
+            };
             core.NewWindowRequested += (s, e) => { e.Handled = true; Launcher.OpenUrl(e.Uri); };
             core.NavigationStarting += (s, e) =>
             {

@@ -87,7 +87,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* side */
 .side { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); }
-.topics { display: flex; flex-direction: column; gap: calc(var(--u) * .6); }
+.topics { display: flex; flex-wrap: wrap; gap: calc(var(--u) * .6); }
+.topics .topic { flex: 1 1 auto; }
 .topic { text-align: start; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); border: 1px solid rgba(255, 255, 255, .18); border-radius: calc(var(--u) * 1.4); background: rgba(255, 255, 255, .06); font-size: calc(var(--u) * 1.8); font-weight: 500; }
 .topic.on { background: rgba(242, 182, 48, .18); border-color: var(--gold); color: #FFE3A3; }
 .card { flex: 1; min-height: 0; overflow: auto; padding: calc(var(--u) * 1.6) calc(var(--u) * 2); border-radius: calc(var(--u) * 2); background: #FBF4E2; color: var(--ink); }
@@ -125,4 +126,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .card h2 { font-size: calc(var(--u) * 2.4); }
   .text { font-size: calc(var(--u) * 1.7); line-height: 1.7; }
   .timeline { padding-inline: calc(var(--u) * 2); }
+}
+
+/* the teacher's pictures and voice for a step */
+.media { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * .7); padding: calc(var(--u) * .8) calc(var(--u) * 1); border-radius: calc(var(--u) * 1.6); background: rgba(251, 244, 226, .14); border: 1px solid rgba(255, 255, 255, .15); }
+.thumbs { display: flex; gap: calc(var(--u) * .6); max-width: 100%; overflow-x: auto; }
+.thumb { flex: none; width: calc(var(--u) * 6.6); height: calc(var(--u) * 4.6); padding: 0; border: 2px solid #fff; border-radius: calc(var(--u) * .8); overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); background: #ddd; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-btns { display: flex; flex-wrap: wrap; gap: calc(var(--u) * .6); }
+.media .chip { height: calc(var(--u) * 4); font-size: calc(var(--u) * 1.45); }
+.chip.ghost { background: rgba(255, 250, 235, .5); }
+.chip.ghost { background: transparent; }
+#rec.live { background: #C62828; border-color: #C62828; color: #fff; animation: recPulse 1.2s ease-in-out infinite; }
+#listen.on { background: var(--gold); border-color: #B5841C; }
+@keyframes recPulse { 50% { box-shadow: 0 0 0 calc(var(--u) * .6) rgba(198, 40, 40, .25); } }
+.lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(10, 8, 4, .9); display: grid; grid-template-rows: 1fr auto; place-items: center; padding: calc(var(--u) * 2); }
+.lightbox img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: calc(var(--u) * .8); }
+.lb-btns { display: flex; gap: calc(var(--u) * 1); padding-top: calc(var(--u) * 1.2); }
+.lb-btns .chip { height: calc(var(--u) * 5); font-size: calc(var(--u) * 1.9); }
+.confirm { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .5); display: grid; place-items: center; }
+.confirm > div { background: #FBF4E2; color: var(--ink); padding: calc(var(--u) * 2.4); border-radius: calc(var(--u) * 2); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 1); justify-content: center; max-width: 90vw; }
+.confirm p { width: 100%; margin: 0 0 calc(var(--u) * 1); text-align: center; font-size: calc(var(--u) * 2.2); }
+.confirm .chip { height: calc(var(--u) * 5); font-size: calc(var(--u) * 1.9); }
+.toast { position: fixed; bottom: calc(var(--u) * 12); left: 50%; transform: translateX(-50%); z-index: 50; background: rgba(20, 14, 6, .92); color: #fff; padding: calc(var(--u) * 1.1) calc(var(--u) * 2.2); border-radius: 999px; font-size: calc(var(--u) * 1.8); max-width: 90vw; text-align: center; }
+@media (min-aspect-ratio: 3/2) {
+  .stage { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 47); }
+  .media { flex-wrap: nowrap; padding: calc(var(--u) * .6) calc(var(--u) * .8); }
+  .media .thumbs { flex: 1 1 0; min-width: calc(var(--u) * 11.6); }
+  .media .thumb { width: calc(var(--u) * 5.4); height: calc(var(--u) * 3.6); }
+  .media .chip { flex: none; height: calc(var(--u) * 3.6); padding: 0 calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.35); }
+  .card h2 { font-size: calc(var(--u) * 2.5); }
+  .text { font-size: calc(var(--u) * 1.8); line-height: 1.65; }
 }

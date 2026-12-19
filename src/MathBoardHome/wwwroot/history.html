@@ -28,6 +28,16 @@
         <h2 id="stepTitle"></h2>
         <p class="text" id="text"></p>
       </article>
+      <section class="media" id="media">
+        <div class="thumbs" id="thumbs"></div>
+        <div class="media-btns" style="display:contents">
+        <button type="button" class="chip" id="listen" hidden><span data-i="volume"></span><span id="listenLbl">استمعي</span></button>
+        <button type="button" class="chip" id="rec"><span data-i="mic"></span><span id="recLbl">سجّلي صوتك</span></button>
+        <button type="button" class="chip" id="addImg"><span data-i="image"></span>صورة</button>
+        <button type="button" class="chip ghost" id="delRec" hidden aria-label="احذفي التسجيل"><span data-i="trash"></span></button>
+        </div>
+        <input type="file" id="imgFile" accept="image/*" multiple hidden>
+      </section>
     </aside>
   </main>
 
@@ -39,10 +49,20 @@
     </div>
     <div class="track" id="track"><div class="bar"><i id="fill"></i></div></div>
   </footer>
+  <div class="lightbox" id="lightbox" hidden>
+    <img id="lbImg" alt="">
+    <div class="lb-btns">
+      <button type="button" class="chip" id="lbDel"><span data-i="trash"></span>احذفي الصورة</button>
+      <button type="button" class="chip on" id="lbClose"><span data-i="x"></span>إغلاق</button>
+    </div>
+  </div>
+  <div class="confirm" id="confirm" hidden><div><p id="confirmMsg"></p><button type="button" class="chip on" id="confirmYes">نعم، احذفي</button><button type="button" class="chip" id="confirmNo">تراجعي</button></div></div>
+  <div class="toast" id="toast" hidden></div>
   <p class="credit">الحدود والمسارات تقريبية للتوضيح، فاعتمدي ما في الكتاب المدرسي عند الاختلاف. خريطة الأساس: Natural Earth.</p>
 
   <script src="world.js"></script>
   <script src="history-data.js"></script>
   <script src="history.js"></script>
+  <script src="history-media.js"></script>
 </body>
 </html>
